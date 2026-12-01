@@ -171,6 +171,7 @@ app.use('/api/school/fees', require('./backend-school/routes/schoolFeesRoutes'))
 app.use('/api/school/teacher', teacherRoutes);
 app.use('/api/school/student', studentRoutes);
 app.use('/api/school/appointments', require('./backend-school/routes/appointmentRoutes'));
+app.use('/api/school/helpdesk-tickets', require('./backend-school/routes/helpdeskTicketRoutes'));
 app.use("/api/school/student-forms", studentFormRoutes);
 app.use("/api/school/attendance-edit-requests", attendanceEditRequestsRoutes);
 app.use('/api/school', resetPasswordRoutes);

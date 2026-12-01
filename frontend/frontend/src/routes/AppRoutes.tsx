@@ -102,6 +102,7 @@ import { TrustSchoolClassManagement } from '../components/roles/trust-admin/Trus
 import { TrustSchoolTeacherManagement } from '../components/roles/trust-admin/TrustSchoolTeacherManagement';
 import { TrustSchoolTeacherDetail } from '../components/roles/trust-admin/TrustSchoolTeacherDetail';
 import { InquiryList } from '../components/roles/admin/InquiryList';
+import { StudentHelpdeskTickets } from '../components/roles/school-admin/StudentHelpdeskTickets';
 
 // Define MenuItem type
 interface MenuItem {
@@ -240,6 +241,12 @@ const getMenuItems = (userRole: UserRole, t: any): MenuItem[] => {
           label: t('menu.appointments'),
           icon: Calendar,
           path: '/school-dashboard/appointments',
+        },
+        {
+          id: 'student-tickets',
+          label: t('menu.student-tickets'),
+          icon: ClipboardList,
+          path: '/school-dashboard/student-tickets',
         },
         // {
         //   id: 'school-credits',
@@ -526,6 +533,7 @@ export function AppRoutes() {
                 <Route path="/calendar" element={<HolidayCalendar />} />
                 <Route path="/fees" element={<FeesModule />} />
                 <Route path="/appointments" element={<AppointmentManagement />} />
+                <Route path="/student-tickets" element={<StudentHelpdeskTickets />} />
                 {/* <Route path="/school-credits" element={<SchoolCredits />} />
                 <Route path="/reports" element={<SchoolReports />} /> */}
                 <Route path="/settings" element={<SchoolSettings />} />
