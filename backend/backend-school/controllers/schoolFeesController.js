@@ -1,4 +1,5 @@
 const { QueryTypes } = require("sequelize");
+const { classKey } = require("../../utils/sortKeys");
 const sequelize = require("../../config/db");
 
 // -------------------- Create Fee Plan ----------------
@@ -258,7 +259,7 @@ exports.getAllFeePlans = async (req, res) => {
              FROM school_fee_plans p
              JOIN classes c ON p.class_id = c.id
              WHERE p.school_id = :school_id
-             ORDER BY c.class_name ASC`,
+             ORDER BY ${classKey("c.class_name")}, p.id`,
             { replacements: { school_id }, type: QueryTypes.SELECT }
         );
 

@@ -1,5 +1,6 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 const crypto = require("crypto");
 
 // ---------------- GENERATE STUDENT ID & DEDUCT CREDIT ----------------
@@ -218,9 +219,11 @@ exports.getStudentIDStatusList = async (req, res) => {
         END AS is_generated,
         sg.created_at AS generated_at
       FROM student_forms sf
+      LEFT JOIN classes sort_c ON sort_c.id = sf.class_id
+      LEFT JOIN divisions sort_d ON sort_d.id = sf.division_id
       LEFT JOIN student_generated_ids sg ON sf.id = sg.student_form_id
       WHERE sf.school_id = :school_id
-      ORDER BY sf.class_name, sf.division_name, sf.roll_number
+      ORDER BY ${classKey("COALESCE(sort_c.class_name, sf.class_name)")}, ${divisionKey("COALESCE(sort_d.division_name, sf.division_name)")}, ${rollKey("sf")}
     `;
 
     const statusList = await sequelize.query(query, {

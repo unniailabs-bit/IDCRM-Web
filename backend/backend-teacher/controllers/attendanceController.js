@@ -1,4 +1,5 @@
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 const sequelize = require("../../config/db");
 const { sendPushToUsers } = require("../../utils/pushNotification");
 
@@ -26,7 +27,7 @@ exports.getTeacherClasses = async (req, res) => {
        LEFT JOIN student_forms sf ON sf.division_id = d.id AND sf.status = 'approved'
        WHERE d.teacher_id = :teacherId
        GROUP BY d.id, d.division_name, d.class_name, d.class_id
-       ORDER BY d.class_id, d.division_name`,
+       ORDER BY ${classKey("d.class_name")}, ${divisionKey("d.division_name")}, d.id`,
             { replacements: { teacherId }, type: QueryTypes.SELECT }
         );
 
@@ -78,7 +79,7 @@ exports.getStudentsForAttendance = async (req, res) => {
       WHERE
         ${divisionFilter}
         AND sf.status = 'approved'
-      ORDER BY sf.class_id, sf.division_id, sf.roll_number, sf.first_name
+      ORDER BY ${classKey("c.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}
       `,
             { replacements, type: QueryTypes.SELECT }
         );
@@ -138,7 +139,7 @@ exports.getAttendanceStatus = async (req, res) => {
       WHERE
         ${divisionFilter}
         AND sf.status = 'approved'
-      ORDER BY sf.class_id, sf.division_id, sf.roll_number, sf.first_name
+      ORDER BY ${classKey("c.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}
       `,
             { replacements, type: QueryTypes.SELECT }
         );
@@ -214,7 +215,7 @@ exports.getAttendanceRegister = async (req, res) => {
       WHERE
         ${divisionFilter}
         AND sf.status = 'approved'
-      ORDER BY sf.class_id, sf.division_id, sf.roll_number, sf.first_name
+      ORDER BY ${classKey("c.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}
       `,
             { replacements, type: QueryTypes.SELECT }
         );

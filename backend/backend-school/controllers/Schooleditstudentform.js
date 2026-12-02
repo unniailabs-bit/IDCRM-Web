@@ -1,5 +1,6 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 
 // =======================
 // GET ALL APPROVED STUDENT FORMS (SCHOOL)
@@ -34,7 +35,7 @@ const getStudentFormsSchool = async (req, res) => {
        LEFT JOIN divisions d ON sf.division_id = d.id
        LEFT JOIN classes c ON d.class_id = c.id
        WHERE sf.division_id IN (:divisionIds) AND sf.status = 'approved'
-       ORDER BY sf.created_at DESC`,
+       ORDER BY ${classKey("c.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}`,
       { replacements: { divisionIds }, type: QueryTypes.SELECT }
     );
 

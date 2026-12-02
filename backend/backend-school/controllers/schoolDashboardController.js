@@ -1,4 +1,5 @@
 const { QueryTypes } = require('sequelize');
+const { classKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 
 // ---------------- Get School Dashboard Overview ----------------
@@ -119,7 +120,7 @@ const getClasswiseIdStatus = async (req, res) => {
        LEFT JOIN student_generated_ids sgi ON sgi.student_form_id = sf.id AND sgi.school_id = :school_id
        WHERE c.school_id = :school_id
        GROUP BY c.id, c.class_name
-       ORDER BY c.class_name`,
+       ORDER BY ${classKey('c.class_name')}, c.id`,
       { replacements: { school_id: schoolId }, type: QueryTypes.SELECT }
     );
 

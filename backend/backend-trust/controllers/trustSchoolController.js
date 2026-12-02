@@ -1,4 +1,5 @@
 const { QueryTypes } = require('sequelize');
+const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 const bcrypt = require('bcryptjs');
 
@@ -505,7 +506,7 @@ const getSchoolsByTrust = async (req, res) => {
        LEFT JOIN classes c ON s.id = c.school_id
        LEFT JOIN divisions d ON c.id = d.class_id
        WHERE s.trust_id = :trust_id
-       ORDER BY s.id DESC, c.id ASC, d.id ASC`,
+       ORDER BY s.id DESC, ${classKey('c.class_name')}, ${divisionKey('d.division_name')}, c.id, d.id`,
       { replacements: { trust_id: trustId }, type: QueryTypes.SELECT }
     );
 
@@ -1367,7 +1368,7 @@ const getClassesForSchool = async (req, res) => {
        LEFT JOIN divisions d ON c.id = d.class_id
        WHERE c.school_id = :school_id
        GROUP BY c.id, c.class_name, c.section, c.created_at
-       ORDER BY c.class_name`,
+       ORDER BY ${classKey('c.class_name')}, c.id`,
       { replacements: { school_id }, type: QueryTypes.SELECT }
     );
 

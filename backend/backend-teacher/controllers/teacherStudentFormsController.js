@@ -1,5 +1,6 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 const { linkStudentById } = require("../../utils/parentAccountLinker");
 
 // =======================
@@ -44,7 +45,8 @@ const getStudentForms = async (req, res) => {
        FROM student_forms sf
        INNER JOIN divisions d ON sf.division_id = d.id
        WHERE sf.division_id IN (:divisionIds)
-       ORDER BY sf.created_at DESC`,
+       ORDER BY CASE WHEN LOWER(sf.status) = 'pending' THEN 0 ELSE 1 END,
+                ${classKey("d.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}`,
       { replacements: { divisionIds }, type: QueryTypes.SELECT }
     );
 

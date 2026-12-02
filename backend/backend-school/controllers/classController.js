@@ -229,6 +229,7 @@
 
 
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey } = require("../../utils/sortKeys");
 const sequelize = require("../../config/db");
 
 // -------------------- Add Class --------------------
@@ -411,7 +412,7 @@ exports.getClasses = async (req, res) => {
       FROM classes c
       JOIN schools s ON c.school_id = s.id
       WHERE c.school_id = :school_id
-      ORDER BY c.id DESC;
+      ORDER BY ${classKey("c.class_name")}, c.id;
     `;
 
     const classes = await sequelize.query(query, {
@@ -457,7 +458,7 @@ exports.getDivisions = async (req, res) => {
          FROM divisions d
          LEFT JOIN teachers t ON d.teacher_id = t.id
          WHERE d.class_id = :classId 
-         ORDER BY d.id ASC`,
+         ORDER BY ${divisionKey("d.division_name")}, d.id`,
         { replacements: { classId }, type: QueryTypes.SELECT }
       );
     } else {
@@ -472,7 +473,7 @@ exports.getDivisions = async (req, res) => {
          LEFT JOIN teachers t ON d.teacher_id = t.id
          WHERE LOWER(d.class_name) = LOWER(:classNameParam)
          AND c.school_id = :school_id
-         ORDER BY d.id ASC`,
+         ORDER BY ${divisionKey("d.division_name")}, d.id`,
         { replacements: { classNameParam, school_id }, type: QueryTypes.SELECT }
       );
 

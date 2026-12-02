@@ -40,6 +40,7 @@ const express = require("express");
 const router = express.Router();
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 
 const { generateStudentIDs } = require("../controllers/studentIDController");
 const { verifySchoolAdmin } = require("../middleware/authMiddleware");
@@ -65,12 +66,14 @@ router.get("/pending-ids", verifySchoolAdmin, async (req, res) => {
           sf.roll_number, 
           sf.first_name || ' ' || sf.last_name AS student_name
        FROM student_forms sf
+       LEFT JOIN classes sort_c ON sort_c.id = sf.class_id
+       LEFT JOIN divisions sort_d ON sort_d.id = sf.division_id
        LEFT JOIN student_generated_ids sg
          ON sf.id = sg.student_form_id
        WHERE sf.school_id = :schoolId
          AND LOWER(TRIM(sf.status)) = 'approved'
          AND sg.student_form_id IS NULL
-       ORDER BY sf.class_id, sf.roll_number`,
+       ORDER BY ${classKey("COALESCE(sort_c.class_name, sf.class_name)")}, ${divisionKey("COALESCE(sort_d.division_name, sf.division_name)")}, ${rollKey("sf")}`,
       {
         replacements: { schoolId },
         type: QueryTypes.SELECT,
