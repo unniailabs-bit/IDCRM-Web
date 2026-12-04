@@ -1,6 +1,22 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
 
+const getTeacherDivisions = (teacherId) => sequelize.query(
+  `SELECT d.id AS division_id, d.division_name, d.class_name, d.class_id
+   FROM divisions d
+   INNER JOIN classes c ON c.id = d.class_id
+   INNER JOIN teachers t ON t.id = :teacherId
+   WHERE c.school_id = t.school_id
+     AND (
+       d.teacher_id = :teacherId
+       OR (
+         d.teacher_id IS NULL
+         AND LOWER(TRIM(d.class_teacher)) = LOWER(TRIM(t.name))
+       )
+     )`,
+  { replacements: { teacherId }, type: QueryTypes.SELECT }
+);
+
 exports.getTeacherDashboard = async (req, res) => {
   try {
     const teacherId = req.user?.id;
@@ -21,12 +37,7 @@ exports.getTeacherDashboard = async (req, res) => {
     }
 
     // Fetch divisions assigned to this teacher
-    const divisions = await sequelize.query(
-      `SELECT id AS division_id, division_name, class_name, class_id
-       FROM divisions
-       WHERE teacher_id = :teacherId`,
-      { replacements: { teacherId }, type: QueryTypes.SELECT }
-    );
+    const divisions = await getTeacherDivisions(teacherId);
 
     //  For each division, count students with breakdown
     const divisionsWithCount = await Promise.all(divisions.map(async (div) => {
@@ -148,12 +159,13 @@ exports.getTeacherClassesList = async (req, res) => {
       return res.status(400).json({ success: false, message: "Teacher info missing in JWT" });
     }
 
-    const classes = await sequelize.query(
-      `SELECT id, division_name, class_name, class_id 
-       FROM divisions 
-       WHERE teacher_id = :teacherId`,
-      { replacements: { teacherId }, type: QueryTypes.SELECT }
-    );
+    const assignedDivisions = await getTeacherDivisions(teacherId);
+    const classes = assignedDivisions.map((division) => ({
+      id: division.division_id,
+      division_name: division.division_name,
+      class_name: division.class_name,
+      class_id: division.class_id,
+    }));
 
     return res.json({
       success: true,

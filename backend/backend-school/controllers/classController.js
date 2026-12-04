@@ -672,10 +672,22 @@ exports.updateDivision = async (req, res) => {
   try {
     const school_id = req.user?.school_id;
     const { division_id } = req.params;
-    const { division_name, class_name, class_id, class_teacher, expected_students } = req.body || {};
+    const body = req.body || {};
+    const { division_name, class_name, class_id, class_teacher, expected_students } = body;
 
     if (!school_id) return res.status(401).json({ success: false, message: "Unauthorized." });
     if (!division_id) return res.status(400).json({ success: false, message: "Division ID is required." });
+
+    const existingDivisions = await sequelize.query(
+      `SELECT d.teacher_id, d.class_teacher
+       FROM divisions d
+       INNER JOIN classes c ON c.id = d.class_id
+       WHERE d.id = :division_id AND c.school_id = :school_id`,
+      { replacements: { division_id, school_id }, type: QueryTypes.SELECT }
+    );
+    if (existingDivisions.length === 0) {
+      return res.status(404).json({ success: false, message: "Division not found." });
+    }
 
     let newClassId = class_id || null;
     let newClassName = null;
@@ -691,8 +703,41 @@ exports.updateDivision = async (req, res) => {
       newClassName = class_name;
     }
 
-    let finalTeacherId = req.body.teacher_id !== undefined ? req.body.teacher_id : null;
-    let finalTeacherName = class_teacher !== undefined ? class_teacher : null;
+    const hasTeacherId = Object.prototype.hasOwnProperty.call(body, "teacher_id");
+    const hasTeacherName = Object.prototype.hasOwnProperty.call(body, "class_teacher");
+    let finalTeacherId = existingDivisions[0].teacher_id;
+    let finalTeacherName = existingDivisions[0].class_teacher;
+
+    if (hasTeacherId) {
+      finalTeacherId = body.teacher_id || null;
+      finalTeacherName = null;
+    } else if (hasTeacherName) {
+      finalTeacherName = class_teacher?.trim() || null;
+      finalTeacherId = null;
+    }
+
+    if (finalTeacherId) {
+      const teacherData = await sequelize.query(
+        `SELECT id, name FROM teachers WHERE id = :teacher_id AND school_id = :school_id`,
+        { replacements: { teacher_id: finalTeacherId, school_id }, type: QueryTypes.SELECT }
+      );
+      if (teacherData.length === 0) {
+        return res.status(400).json({ success: false, message: "Teacher not found in this school." });
+      }
+
+      finalTeacherName = teacherData[0].name;
+    } else if (hasTeacherName && finalTeacherName) {
+      const teacherData = await sequelize.query(
+        `SELECT id, name FROM teachers
+         WHERE school_id = :school_id AND LOWER(TRIM(name)) = LOWER(TRIM(:teacher_name))
+         LIMIT 1`,
+        { replacements: { school_id, teacher_name: finalTeacherName }, type: QueryTypes.SELECT }
+      );
+      if (teacherData.length > 0) {
+        finalTeacherId = teacherData[0].id;
+        finalTeacherName = teacherData[0].name;
+      }
+    }
 
     // --- ONE TEACHER ONE CLASS CHECK ---
     if (finalTeacherId || finalTeacherName) {
@@ -702,7 +747,13 @@ exports.updateDivision = async (req, res) => {
         INNER JOIN classes c ON d.class_id = c.id
         WHERE c.school_id = :school_id 
         AND d.id != :division_id
-        AND (d.teacher_id = :teacher_id OR (d.class_teacher = :class_teacher AND d.teacher_id IS NULL))
+        AND (
+          d.teacher_id = :teacher_id
+          OR (
+            :class_teacher IS NOT NULL
+            AND LOWER(TRIM(d.class_teacher)) = LOWER(TRIM(:class_teacher))
+          )
+        )
         LIMIT 1
       `;
       const assignment = await sequelize.query(checkQuery, {
@@ -717,14 +768,6 @@ exports.updateDivision = async (req, res) => {
         });
       }
 
-      // Sync name
-      if (finalTeacherId && !finalTeacherName) {
-        const teacherData = await sequelize.query(
-          `SELECT name FROM teachers WHERE id = :teacher_id AND school_id = :school_id`,
-          { replacements: { teacher_id: finalTeacherId, school_id }, type: QueryTypes.SELECT }
-        );
-        if (teacherData.length > 0) finalTeacherName = teacherData[0].name;
-      }
     }
 
     const updated = await sequelize.query(

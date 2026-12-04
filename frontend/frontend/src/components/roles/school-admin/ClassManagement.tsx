@@ -52,7 +52,8 @@ interface Division {
   updated_at: string;
   students: Student[]; // Add students to the Division interface
   class_teacher: string;
-  teacher_id?: number | null;
+  teacher_name?: string;
+  teacher_id?: number | string | null;
   expected_students: number;
 }
 
@@ -183,7 +184,11 @@ export function ClassManagement() {
                     (student.division_name || '').trim().toLowerCase() === divNameLower
                   );
                 });
-                return { ...div, students: studentsInDivision };
+                return {
+                  ...div,
+                  class_teacher: div.class_teacher || div.teacher_name || '',
+                  students: studentsInDivision,
+                };
               });
               divisionsWithStudents.sort((a, b) =>
                 (a.division_name || '').localeCompare(b.division_name || '', undefined, {
@@ -232,14 +237,14 @@ export function ClassManagement() {
     fetchClassesDivisionsAndStudents();
   }, [userData]);
 
-  const isTeacherAssigned = (teacher: Teacher, currentDivisionId?: number) => {
+  const isTeacherAssigned = (teacher: Teacher, currentDivisionId?: number | string) => {
     return classes.some((cls) =>
       cls.divisions.some((div) => {
-        if (currentDivisionId && div.id === currentDivisionId) return false;
-        if (div.teacher_id) {
-          return div.teacher_id === teacher.id;
-        }
-        return div.class_teacher === teacher.name;
+        if (currentDivisionId != null && String(div.id) === String(currentDivisionId)) return false;
+        return (
+          (div.teacher_id != null && String(div.teacher_id) === String(teacher.id)) ||
+          div.class_teacher?.trim().toLowerCase() === teacher.name.trim().toLowerCase()
+        );
       })
     );
   };
@@ -387,7 +392,9 @@ export function ClassManagement() {
     setSelectedDivisionForEdit(division);
     setEditDivisionName(division.division_name);
     const teacher = teachersList.find(
-      (t) => t.id === division.teacher_id || t.name === division.class_teacher
+      (t) =>
+        (division.teacher_id != null && String(t.id) === String(division.teacher_id)) ||
+        t.name.trim().toLowerCase() === division.class_teacher?.trim().toLowerCase()
     );
     setEditClassTeacher(teacher ? String(teacher.id) : division.class_teacher);
     setEditExpectedStudents(String(division.expected_students));
