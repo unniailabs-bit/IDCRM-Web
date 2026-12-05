@@ -484,8 +484,8 @@ exports.replaceRecurringHolidayDays = async (req, res) => {
         const endDate = `${year}-12-31`;
         const datePlaceholder = uniqueWeekdays.map((_, index) => `:weekday_${index}`).join(", ");
 
-        const transaction = await sequelize.transaction();
-
+        // Managed transaction (QA-014): Sequelize commits on success and rolls back on any error.
+        await sequelize.transaction(async (transaction) => {
         await sequelize.query(
             `DELETE FROM school_calendar
              WHERE school_id = :school_id
@@ -510,8 +510,7 @@ exports.replaceRecurringHolidayDays = async (req, res) => {
                 type: QueryTypes.INSERT,
             }
         );
-
-        await transaction.commit();
+        });
 
         return res.status(200).json({
             success: true,

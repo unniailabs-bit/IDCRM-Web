@@ -548,11 +548,15 @@ const bulkUpdateFormStatus = async (req, res) => {
     const teacherId = req.user?.id;
     const { ids, status } = req.body;
 
-    if (!Array.isArray(ids) || ids.length === 0)
+    if (!Array.isArray(ids) || ids.length === 0) {
+      await transaction.rollback();
       return res.status(400).json({ success: false, message: "IDs required" });
+    }
 
-    if (!["approved", "rejected"].includes(status))
+    if (!["approved", "rejected"].includes(status)) {
+      await transaction.rollback();
       return res.status(400).json({ success: false, message: "Invalid status" });
+    }
 
     // 1️⃣ Teacher name
     const teacher = await sequelize.query(

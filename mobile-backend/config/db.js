@@ -21,7 +21,12 @@ const sequelizeConfig = {
     min: 0,
     acquire: 30000,
     idle: 10000
-  }
+  },
+  // QA-014 safety net: PostgreSQL ends any session left "idle in transaction" for 60 s,
+  // so a code path that forgets to commit/rollback cannot hold pool connections forever.
+  dialectOptions: {
+    idle_in_transaction_session_timeout: 60000,
+  },
 };
 
 // For Cloud SQL Unix socket connection

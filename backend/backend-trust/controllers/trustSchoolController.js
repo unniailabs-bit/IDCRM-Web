@@ -306,12 +306,12 @@ const createSchoolByTrust = async (req, res) => {
   const t = await sequelize.transaction();
   try {
     const trustId = req.user?.id;
-    if (!trustId) return res.status(401).json({ success: false, message: 'Unauthorized: Trust ID missing' });
+    if (!trustId) { await t.rollback(); return res.status(401).json({ success: false, message: 'Unauthorized: Trust ID missing' }); }
 
     const { schoolName, email, phone, address, city, state, country, pincode, pinCode, pin_code, password, section, classes } = req.body;
     const finalPincode = pincode || pinCode || pin_code || null;
-    if (!schoolName || !password) return res.status(400).json({ success: false, message: 'School name and password required' });
-    if (!section) return res.status(400).json({ success: false, message: 'Section is required (e.g., Pre-Primary, Primary, Secondary, Higher Secondary)' });
+    if (!schoolName || !password) { await t.rollback(); return res.status(400).json({ success: false, message: 'School name and password required' }); }
+    if (!section) { await t.rollback(); return res.status(400).json({ success: false, message: 'Section is required (e.g., Pre-Primary, Primary, Secondary, Higher Secondary)' }); }
 
     // Email uniqueness
     if (email) {
@@ -688,8 +688,8 @@ const updateSchoolByTrust = async (req, res) => {
     const finalPincode = pincode || pinCode || pin_code;
     // Note: school_code is auto-generated and cannot be changed
 
-    if (!trustId) return res.status(401).json({ success: false, message: 'Unauthorized: Trust ID missing' });
-    if (!school_id) return res.status(400).json({ success: false, message: 'School ID is required' });
+    if (!trustId) { await t.rollback(); return res.status(401).json({ success: false, message: 'Unauthorized: Trust ID missing' }); }
+    if (!school_id) { await t.rollback(); return res.status(400).json({ success: false, message: 'School ID is required' }); }
 
     // Verify school belongs to trust
     const schoolCheck = await sequelize.query(
@@ -698,6 +698,7 @@ const updateSchoolByTrust = async (req, res) => {
     );
 
     if (!schoolCheck.length) {
+      await t.rollback();
       return res.status(403).json({ success: false, message: 'School not found or unauthorized' });
     }
 

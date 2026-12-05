@@ -175,6 +175,7 @@ exports.importStudentsExcel = async (req, res) => {
   const t = await sequelize.transaction();
   try {
     if (!req.file) {
+      await t.rollback();
       return res.status(400).json({
         success: false,
         message: "Excel file required",

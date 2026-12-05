@@ -123,6 +123,7 @@ exports.submitForIDGeneration = async (req, res) => {
     const { school_id, id: teacher_id } = req.user;
 
     if (!Array.isArray(student_form_ids) || student_form_ids.length === 0) {
+      await t.rollback();
       return res.status(400).json({
         success: false,
         message: "student_form_ids array is required",
