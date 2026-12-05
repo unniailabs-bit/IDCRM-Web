@@ -1,15 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const { getAllSubjects, createSubject, updateSubject } = require('../controllers/subjectController');
-const { verifySuperAdmin } = require('../middleware/authMiddleware');
+const { verifySuperAdmin, verifyRoles } = require('../middleware/authMiddleware');
 
-// ---------------- Get All Subjects (Super Admin) ----------------
-router.get('/all', verifySuperAdmin, getAllSubjects);
+// Subjects are one global list shared by all schools (QA-008, option A):
+// super, trust and school admins may view and add; only super admins may
+// rename, because a rename changes teachers' subjects in every school.
+const subjectEditors = verifyRoles('superadmin', 'trust', 'school');
 
-// ---------------- Create New Subject (Super Admin) ----------------
-router.post('/create', verifySuperAdmin, createSubject);
+// ---------------- Get All Subjects ----------------
+router.get('/all', subjectEditors, getAllSubjects);
 
-// ---------------- Update Subject Name ----------------
+// ---------------- Create New Subject ----------------
+router.post('/create', subjectEditors, createSubject);
+
+// ---------------- Update Subject Name (Super Admin only) ----------------
 router.patch('/:id', verifySuperAdmin, updateSubject);
 
 module.exports = router;

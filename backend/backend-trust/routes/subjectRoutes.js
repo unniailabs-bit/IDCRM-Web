@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { getAllSubjects, createSubject, updateSubject } = require('../controllers/subjectController');
 const { verifyTrustAuth } = require('../middleware/trustAuthMiddleware');
+const { verifySuperAdmin } = require('../../backend-superadmin/middleware/authMiddleware');
 
 // ---------------- Get All Subjects ----------------
 router.get('/all', verifyTrustAuth, getAllSubjects);
@@ -10,7 +11,8 @@ router.get('/all', verifyTrustAuth, getAllSubjects);
 router.post('/create', verifyTrustAuth, createSubject);
 
 // ---------------- Update Subject Name ----------------
-router.patch('/:id', verifyTrustAuth, updateSubject);
+// Super admin only: subjects are global and a rename affects every school (QA-008 / NEW-04).
+router.patch('/:id', verifySuperAdmin, updateSubject);
 
 module.exports = router;
 
