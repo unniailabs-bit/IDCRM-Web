@@ -211,7 +211,8 @@ app.use('/api/teacher', studentFormShareRoutes);
 
 // ------------------- Database Sync -------------------
 sequelize
-  .sync({ alter: true })
+  // QA-005: create missing tables only; never ALTER existing ones at startup
+  .sync()
   .then(() => console.log('✅ Database synchronized'))
   .catch(err => console.error('❌ Sync failed:', err));
 
