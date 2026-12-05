@@ -17,10 +17,10 @@ router.get('/:form_token', publicApiLimiter, async (req, res) => {
         }
 
         const students = await sequelize.query(
-            `SELECT sf.id, sf.first_name, sf.middle_name, sf.last_name, sf.dob, sf.gender, sf.blood_group, sf.photo, 
-              sf.father_name, sf.mother_name, sf.school_id, sf.roll_number, sf.status, sf.id_number, 
+            // QA-055: only the fields the public verify page shows (no DOB, gender, home address or internal ids)
+            `SELECT sf.first_name, sf.middle_name, sf.last_name, sf.blood_group, sf.photo,
+              sf.father_name, sf.mother_name, sf.roll_number,
               sf.gr_number, sf.father_phone, sf.mother_phone, sf.form_token,
-              sf.street_address, sf.city, sf.state, sf.pin_code,
               d.division_name, c.class_name,
               s.school_name, s.logo AS school_logo, s.address AS school_address, s.state AS school_state
              FROM student_forms sf
@@ -57,24 +57,19 @@ router.get('/:form_token', publicApiLimiter, async (req, res) => {
 
         // Filter sensitive data - only return fields necessary for verification
         const publicData = {
-            id: student.id,
             first_name: student.first_name,
             middle_name: student.middle_name,
             last_name: student.last_name,
             photo: photoUrl,
             blood_group: student.blood_group,
-            address: `${student.street_address || ''}, ${student.city || ''}, ${student.state || ''} - ${student.pin_code || ''}`.replace(/^, |, $/, ''),
-            school_id: student.school_id,
             class_name: student.class_name,
             division_name: student.division_name,
             roll_number: student.roll_number,
-            id_number: student.id_number,
             gr_number: student.gr_number,
             father_name: student.father_name,
             mother_name: student.mother_name,
             father_phone: student.father_phone,
             mother_phone: student.mother_phone,
-            status: student.status,
             form_token: student.form_token,
             school_name: student.school_name,
             school_logo: schoolLogoUrl,

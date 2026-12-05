@@ -43,6 +43,14 @@ interface StudentData {
   school_state?: string;
 }
 
+// QA-055 option B: anyone who scans or photographs a card sees this page, so parents' numbers are
+// shown masked (e.g. 98XXXXXX12). The tap-to-call link still dials the full number.
+function maskPhone(phone: string): string {
+  const digits = String(phone).replace(/\D/g, '');
+  if (digits.length < 6) return 'XXXXXX';
+  return digits.slice(0, 2) + 'X'.repeat(digits.length - 4) + digits.slice(-2);
+}
+
 export function VerifyStudent() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
@@ -334,12 +342,6 @@ export function VerifyStudent() {
                   <span className="text-slate-400 block text-xs mb-0.5">Blood Group</span>
                   <span className="font-bold text-red-600 block uppercase">{student.blood_group || 'N/A'}</span>
                 </div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-400 block text-xs mb-0.5">Resident Address</span>
-                  <span className="font-medium text-slate-700 block leading-relaxed">
-                    {student.address || 'N/A'}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -359,7 +361,7 @@ export function VerifyStudent() {
                   <span className="font-semibold text-slate-800 block">
                     {student.father_phone ? (
                       <a href={`tel:${student.father_phone}`} className="hover:underline text-emerald-600 flex items-center gap-1 font-semibold">
-                        {student.father_phone}
+                        {maskPhone(student.father_phone)}
                       </a>
                     ) : 'N/A'}
                   </span>
@@ -373,7 +375,7 @@ export function VerifyStudent() {
                   <span className="font-semibold text-slate-800 block">
                     {student.mother_phone ? (
                       <a href={`tel:${student.mother_phone}`} className="hover:underline text-emerald-600 flex items-center gap-1 font-semibold">
-                        {student.mother_phone}
+                        {maskPhone(student.mother_phone)}
                       </a>
                     ) : 'N/A'}
                   </span>
