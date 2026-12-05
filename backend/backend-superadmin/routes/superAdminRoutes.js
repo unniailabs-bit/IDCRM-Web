@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const { 
-  createSuperAdmin, 
   loginSuperAdmin, 
   logoutSuperAdmin, 
   updateSuperAdminProfile,
@@ -11,8 +10,8 @@ const {
 const { loginLimiter } = require('../../middleware/rateLimiter');
 const { verifySuperAdmin } = require('../middleware/authMiddleware');
 
-// Create Super Admin
-router.post('/create', createSuperAdmin);
+// Super-admin accounts are created only via backend/scripts/create-superadmin.js
+// (no public HTTP endpoint; see QA-001).
 
 // Super Admin Login
 router.post('/login', loginLimiter, loginSuperAdmin);

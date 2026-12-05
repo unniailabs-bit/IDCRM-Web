@@ -48,41 +48,6 @@
 
 /**
  * @swagger
- * /api/superadmin/create:
- *   post:
- *     summary: Create a new Super Admin
- *     tags: [Super Admin]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *                 example: admin@example.com
- *               password:
- *                 type: string
- *                 format: password
- *                 example: password123
- *     responses:
- *       201:
- *         description: Super Admin created successfully
- *       400:
- *         description: Bad request
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
-
-/**
- * @swagger
  * /api/superadmin/login:
  *   post:
  *     summary: Super Admin login

@@ -4,41 +4,6 @@ const bcrypt = require('bcryptjs');
 const SuperAdmin = require('../models/superAdminModel');
 const { sendOTPEmail } = require('../../utils/mailer');
 
-// ---------------- Create Super Admin ----------------
-exports.createSuperAdmin = async (req, res) => {
-  try {
-    const { name, email, password } = req.body;
-
-    if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'All fields are required' });
-    }
-
-    const existing = await SuperAdmin.findOne({ where: { email } });
-    if (existing) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Super Admin already exists' });
-    }
-
-    const newAdmin = await SuperAdmin.create({ name, email, password });
-
-    res.status(201).json({
-      success: true,
-      message: 'Super Admin created successfully',
-      data: {
-        id: newAdmin.id,
-        name: newAdmin.name,
-        email: newAdmin.email,
-      },
-    });
-  } catch (error) {
-    console.error('Error creating Super Admin:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
 // ---------------- Super Admin Login ----------------
 exports.loginSuperAdmin = async (req, res) => {
   try {
