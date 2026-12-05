@@ -10,6 +10,10 @@ const parentAuth = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // QA-012: only parent login tokens; other roles' ids are not student ids
+    if (decoded.role !== "parent" || decoded.purpose) {
+      return res.status(403).json({ success: false, message: "Forbidden: parent login required" });
+    }
     const studentId = decoded.active_student_id || decoded.id;
     req.parentAccountId = decoded.parent_account_id || null;
 
