@@ -345,11 +345,12 @@ const ProtectedRoute = ({
 }) => {
   const { isAuthenticated, userRole } = useAuth();
 
-  if (!isAuthenticated) {
+  // QA-047: no role means no access (previously a missing role allowed every console)
+  if (!isAuthenticated || !userRole) {
     return <Navigate to="/login" replace />;
   }
 
-  if (userRole && !allowedRoles.includes(userRole)) {
+  if (!allowedRoles.includes(userRole)) {
     return <Navigate to="/unauthorized" replace />;
   }
 

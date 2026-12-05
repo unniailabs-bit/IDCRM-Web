@@ -11,11 +11,12 @@ interface ProtectedRouteProps {
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const { isAuthenticated, userRole } = useAuth();
 
-  if (!isAuthenticated) {
+  // QA-047: no role means no access (previously a missing role allowed every console)
+  if (!isAuthenticated || !userRole) {
     return <Navigate to="/login" replace />;
   }
 
-  if (userRole && !allowedRoles.includes(userRole)) {
+  if (!allowedRoles.includes(userRole)) {
     // Redirect to a 403 or unauthorized page, or a default dashboard for their role
     return <Navigate to="/unauthorized" replace />; // You might want to create an UnauthorizedPage
   }
