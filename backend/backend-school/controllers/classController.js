@@ -445,71 +445,60 @@ exports.getDivisions = async (req, res) => {
     let divisions = [];
     let classId = null;
 
-    // Check if input is likely an ID (numeric)
-    const isId = /^\d+$/.test(class_name);
+    // QA-002/003: always resolve by NAME within the admin's own school first, so classes
+    // named "2", "5", "10" work. Only if no class has that name, a numeric value is tried
+    // as a class id, and that lookup is also limited to the admin's own school.
+    const classNameParam = class_name.trim();
+    // Get divisions and resolve class_id
+    divisions = await sequelize.query(
+      `SELECT d.*, c.id as resolved_class_id, t.name as teacher_name, t.email as teacher_email
+       FROM divisions d
+       INNER JOIN classes c ON d.class_id = c.id
+       LEFT JOIN teachers t ON d.teacher_id = t.id
+       WHERE LOWER(d.class_name) = LOWER(:classNameParam)
+       AND c.school_id = :school_id
+       ORDER BY ${divisionKey("d.division_name")}, d.id`,
+      { replacements: { classNameParam, school_id }, type: QueryTypes.SELECT }
+    );
 
-    if (isId) {
-      // Input is an ID
-      classId = parseInt(class_name, 10);
-
-      // Get divisions by class_id
-      divisions = await sequelize.query(
-        `SELECT d.*, t.name as teacher_name, t.email as teacher_email 
-         FROM divisions d
-         LEFT JOIN teachers t ON d.teacher_id = t.id
-         WHERE d.class_id = :classId 
-         ORDER BY ${divisionKey("d.division_name")}, d.id`,
-        { replacements: { classId }, type: QueryTypes.SELECT }
-      );
+    if (divisions.length > 0) {
+      classId = divisions[0].resolved_class_id;
     } else {
-      // Input is a name
-      const classNameParam = class_name.trim();
-
-      // Get divisions and resolve class_id
-      divisions = await sequelize.query(
-        `SELECT d.*, c.id as resolved_class_id, t.name as teacher_name, t.email as teacher_email
-         FROM divisions d
-         INNER JOIN classes c ON d.class_id = c.id
-         LEFT JOIN teachers t ON d.teacher_id = t.id
-         WHERE LOWER(d.class_name) = LOWER(:classNameParam)
-         AND c.school_id = :school_id
-         ORDER BY ${divisionKey("d.division_name")}, d.id`,
-        { replacements: { classNameParam, school_id }, type: QueryTypes.SELECT }
+      // If no divisions found, try to find the class ID anyway to get fees? 
+      // Or just 404. Let's try to find class ID first if we want empty divisions + fees.
+      // For now, let's stick to existing logic: 404 if no divisions found, 
+      // BUT the user might want fees even if no divisions? 
+      // Let's first check if class exists to get ID if divisions are empty.
+      const classCheck = await sequelize.query(
+        `SELECT id FROM classes WHERE school_id = :school_id AND LOWER(class_name) = LOWER(:classNameParam)`,
+        { replacements: { school_id, classNameParam }, type: QueryTypes.SELECT }
       );
+      if (classCheck.length > 0) {
+        classId = classCheck[0].id;
+      }
+    }
 
-      if (divisions.length > 0) {
-        classId = divisions[0].resolved_class_id;
-      } else {
-        // If no divisions found, try to find the class ID anyway to get fees? 
-        // Or just 404. Let's try to find class ID first if we want empty divisions + fees.
-        // For now, let's stick to existing logic: 404 if no divisions found, 
-        // BUT the user might want fees even if no divisions? 
-        // Let's first check if class exists to get ID if divisions are empty.
-        const classCheck = await sequelize.query(
-          `SELECT id FROM classes WHERE school_id = :school_id AND LOWER(class_name) = LOWER(:classNameParam)`,
-          { replacements: { school_id, classNameParam }, type: QueryTypes.SELECT }
+    if (!divisions.length && !classId && /^\d+$/.test(classNameParam)) {
+      // No class with this name: treat the number as a class id, but only within this school
+      const classCheck = await sequelize.query(
+        `SELECT id FROM classes WHERE school_id = :school_id AND id = :classId`,
+        { replacements: { school_id, classId: parseInt(classNameParam, 10) }, type: QueryTypes.SELECT }
+      );
+      if (classCheck.length > 0) {
+        classId = classCheck[0].id;
+        divisions = await sequelize.query(
+          `SELECT d.*, t.name as teacher_name, t.email as teacher_email
+           FROM divisions d
+           LEFT JOIN teachers t ON d.teacher_id = t.id
+           WHERE d.class_id = :classId
+           ORDER BY ${divisionKey("d.division_name")}, d.id`,
+          { replacements: { classId }, type: QueryTypes.SELECT }
         );
-        if (classCheck.length > 0) {
-          classId = classCheck[0].id;
-        }
       }
     }
 
     if (!divisions.length && !classId) {
-      // If passed ID but no divisions found, we should still try to find if class exists to get fees?
-      // If passed Name but no divisions and no class found.
-      if (isId) {
-        // Verify class exists
-        const classCheck = await sequelize.query(
-          `SELECT id FROM classes WHERE school_id = :school_id AND id = :classId`,
-          { replacements: { school_id, classId }, type: QueryTypes.SELECT }
-        );
-        if (classCheck.length === 0) {
-          return res.status(404).json({ success: false, message: `Class ID '${class_name}' not found.` });
-        }
-      } else {
-        return res.status(404).json({ success: false, message: `Class '${class_name}' not found.` });
-      }
+      return res.status(404).json({ success: false, message: `Class '${class_name}' not found.` });
     }
 
     res.status(200).json({
