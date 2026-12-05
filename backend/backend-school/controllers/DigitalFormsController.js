@@ -1,5 +1,6 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey } = require("../../utils/sortKeys");
 const { Parser } = require("json2csv");
 // ======================
 // Get School Forms Summary
@@ -25,7 +26,8 @@ const getSchoolFormsSummary = async (req, res) => {
     // 1️⃣ CSV Export
     if (req.query.export?.toLowerCase() === "csv") {
       const approvedForms = await sequelize.query(
-        `SELECT DISTINCT ON (sf.id)
+        `SELECT x.* FROM (
+        SELECT DISTINCT ON (sf.id)
           sf.id AS "Form ID",
           sf.roll_number AS "Roll No",
           sf.gr_number AS "GR No",
@@ -54,7 +56,11 @@ const getSchoolFormsSummary = async (req, res) => {
         LEFT JOIN student_generated_ids sg ON sf.id = sg.student_form_id
         WHERE ${schoolFilter}
           AND LOWER(sf.status) = 'approved'
-        ORDER BY sf.id, d.class_name, d.division_name, sf.roll_number`,
+        ORDER BY sf.id
+        ) x
+        -- DISTINCT ON needs ORDER BY sf.id inside; the export order is applied here
+        ORDER BY ${classKey('x."Class"')}, ${divisionKey('x."Division"')},
+                 x."Roll No" ASC NULLS LAST, LOWER(x."Student Name"), x."Form ID"`,
         { replacements: { schoolId, schoolCustomId, backendUrl: process.env.BACKEND_URL || "http://localhost:5000" }, type: QueryTypes.SELECT }
       );
 

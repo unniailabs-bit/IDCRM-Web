@@ -1,6 +1,7 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 // Test commit
 /**
  * ======================================
@@ -32,7 +33,7 @@ exports.getStudentsForAttendance = async (req, res) => {
       WHERE
         sf.division_id IN (SELECT id FROM divisions WHERE teacher_id = :teacher_id)
         AND sf.school_id = :school_id
-      ORDER BY sf.class_id, sf.division_id, sf.roll_number
+      ORDER BY ${classKey("c.class_name")}, ${divisionKey("d.division_name")}, ${rollKey("sf")}
       `,
       {
         replacements: {

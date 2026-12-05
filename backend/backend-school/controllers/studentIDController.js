@@ -1,5 +1,6 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 const { Parser } = require("json2csv");
 const crypto = require("crypto");
 
@@ -128,10 +129,12 @@ const generateStudentIDs = async (req, res) => {
               COALESCE(sf.mother_phone, '') AS mother_phone,
               sf.emergency_contact
        FROM student_forms sf
+       LEFT JOIN classes sort_c ON sort_c.id = sf.class_id
+       LEFT JOIN divisions sort_d ON sort_d.id = sf.division_id
        LEFT JOIN student_generated_ids sg
               ON sf.id = sg.student_form_id
        WHERE ${whereClause}
-       ORDER BY sf.division_id, sf.roll_number`,
+       ORDER BY ${classKey("COALESCE(sort_c.class_name, sf.class_name)")}, ${divisionKey("COALESCE(sort_d.division_name, sf.division_name)")}, ${rollKey("sf")}`,
       { replacements, type: QueryTypes.SELECT, transaction: t }
     );
 

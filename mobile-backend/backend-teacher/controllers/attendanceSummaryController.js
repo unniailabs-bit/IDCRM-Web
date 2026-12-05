@@ -28,7 +28,9 @@ exports.getAttendanceSummary = async (req, res) => {
       whereClause = `EXTRACT(YEAR FROM date) = :year`;
       replacements.year = year;
     } else {
-      const targetDate = date || new Date().toISOString().slice(0, 10);
+      // "Today" in India, not UTC (UTC lags IST by 5:30h, which returned
+      // the previous day's attendance between 00:00 and 05:29 IST)
+      const targetDate = date || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
       whereClause = `date = :date`;
       replacements.date = targetDate;
     }

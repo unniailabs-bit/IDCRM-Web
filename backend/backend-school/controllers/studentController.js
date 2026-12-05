@@ -1,4 +1,5 @@
 const { QueryTypes } = require('sequelize');
+const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 
 // ---------------- Add Student ----------------
@@ -89,8 +90,8 @@ exports.getStudents = async (req, res) => {
        JOIN classes c ON s.class_id = c.id
        JOIN divisions d ON s.division_id = d.id
        WHERE s.school_id = :school_id
-       ORDER BY c.class_name ASC,
-                d.division_name ASC,
+       ORDER BY ${classKey('c.class_name')},
+                ${divisionKey('d.division_name')},
                 CASE
                   WHEN BTRIM(s.roll_number::text) ~ '^[0-9]+$' THEN 0
                   ELSE 1

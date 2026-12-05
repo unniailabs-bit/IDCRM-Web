@@ -8,7 +8,8 @@ function isValidAutoDeleteDate(value) {
     return false;
   }
 
-  return value >= new Date().toISOString().slice(0, 10);
+  // Compare against today's date in India, not UTC
+  return value >= new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
 module.exports = { isValidAutoDeleteDate };
