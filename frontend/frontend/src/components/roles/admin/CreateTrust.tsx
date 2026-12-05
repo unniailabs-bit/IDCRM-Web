@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { trustService } from '@/api/trustService';
 import { schoolService } from '@/api/schoolService';
-import { trustSchoolApi } from '@/api/trust/schools';
 import { subjectsApi, Subject } from '@/api/subjects';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -610,7 +609,8 @@ export function CreateTrust() {
     // If editing an existing school, create teacher via API immediately
     if (currentSchool.schoolId) {
       try {
-        const response = await trustSchoolApi.createTeacher(currentSchool.schoolId, {
+        // Super-admin token: use the super-admin endpoint, not the trust one (QA-010)
+        const response = await schoolService.createTeacher(currentSchool.schoolId, {
           name: newTeacher.name.trim(),
           email: newTeacher.email.trim(),
           phone: newTeacher.phone?.trim() || undefined,
