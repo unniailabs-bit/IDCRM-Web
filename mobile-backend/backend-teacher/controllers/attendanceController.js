@@ -2,7 +2,49 @@
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
 const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
-// Test commit
+
+// QA-043: same rule as the website - changes to a PAST date are not written directly but
+// submitted as attendance_edit_requests for School Admin approval. "Today" is the India date
+// (Cloud Run runs in UTC; the app sends the phone's local date).
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const indiaToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+async function submitEditRequests(teacherId, date, items) {
+  // items: [{ student_id, class_id, division_id, school_id, status }]
+  const studentIds = items.map((i) => i.student_id);
+  const existing = await sequelize.query(
+    `SELECT student_id, status FROM attendance WHERE student_id IN (:studentIds) AND date::text = :date`,
+    { replacements: { studentIds, date }, type: QueryTypes.SELECT }
+  );
+  const current = {};
+  existing.forEach((r) => { current[r.student_id] = r.status; });
+
+  const replacements = {};
+  const values = items.map((it, i) => {
+    Object.assign(replacements, {
+      [`teacher_id_${i}`]: teacherId, [`student_id_${i}`]: it.student_id, [`division_id_${i}`]: it.division_id,
+      [`class_id_${i}`]: it.class_id, [`school_id_${i}`]: it.school_id, [`date_${i}`]: date,
+      [`current_status_${i}`]: current[it.student_id] || null, [`requested_status_${i}`]: it.status,
+    });
+    return `(:teacher_id_${i}, :student_id_${i}, :division_id_${i}, :class_id_${i}, :school_id_${i},
+             :date_${i}, :current_status_${i}, :requested_status_${i}, NULL, 'pending', NOW(), NOW())`;
+  });
+  await sequelize.query(
+    `INSERT INTO attendance_edit_requests
+     (teacher_id, student_id, division_id, class_id, school_id, attendance_date,
+      current_status, requested_status, teacher_note, status, created_at, updated_at)
+     VALUES ${values.join(",")}
+     ON CONFLICT (student_id, attendance_date) WHERE status = 'pending'
+     DO UPDATE SET requested_status = EXCLUDED.requested_status, current_status = EXCLUDED.current_status, updated_at = NOW()`,
+    { replacements }
+  );
+  return {
+    success: true,
+    pending_approval: true,
+    message: `Edit request submitted for ${items.length} student(s). Awaiting School Admin approval.`,
+  };
+}
 /**
  * ======================================
  * GET STUDENTS FOR ATTENDANCE
@@ -69,7 +111,7 @@ exports.markAttendance = async (req, res) => {
     const teacher = req.teacher;
     const { date, attendance } = req.body;
 
-    if (!date || !Array.isArray(attendance) || attendance.length === 0) {
+    if (!date || !DATE_RE.test(date) || !Array.isArray(attendance) || attendance.length === 0) {
       return res.status(200).json({
         success: false,
         message: "Attendance data is missing or invalid."
@@ -113,7 +155,7 @@ exports.markAttendance = async (req, res) => {
 
     const students = await sequelize.query(
       `
-      SELECT id, class_id, division_id, first_name, last_name
+      SELECT id, class_id, division_id, first_name, last_name, school_id
       FROM student_forms
       WHERE id IN (:studentIds)
         AND division_id IN (SELECT id FROM divisions WHERE teacher_id = :teacher_id)
@@ -139,6 +181,20 @@ exports.markAttendance = async (req, res) => {
     students.forEach(s => {
       studentMap[s.id] = s;
     });
+
+    // QA-043: past date -> edit requests for School Admin approval (no direct write, no push)
+    if (date < indiaToday()) {
+      const items = attendance
+        .filter((a) => studentMap[a.student_id] && ["present", "absent"].includes(a.status))
+        .map((a) => {
+          const s = studentMap[a.student_id];
+          return { student_id: a.student_id, class_id: s.class_id, division_id: s.division_id, school_id: s.school_id || teacher.school_id, status: a.status };
+        });
+      if (!items.length) {
+        return res.status(200).json({ success: false, message: "No valid edit requests to submit." });
+      }
+      return res.json(await submitEditRequests(teacher.id, date, items));
+    }
 
     // 🔹 Step 3: Prepare bulk insert data
     const insertData = [];
@@ -249,7 +305,7 @@ exports.updateAttendance = async (req, res) => {
     const teacher = req.teacher;
     const { student_id, date, status } = req.body;
 
-    if (!student_id || !date || !["present", "absent"].includes(status)) {
+    if (!student_id || !date || !DATE_RE.test(date) || !["present", "absent"].includes(status)) {
       return res.status(200).json({
         success: false,
         message: "Student ID, date, or status is missing."
@@ -289,7 +345,7 @@ exports.updateAttendance = async (req, res) => {
     // 🔹 Verify student belongs to teacher
     const student = await sequelize.query(
       `
-      SELECT id, class_id, division_id
+      SELECT id, class_id, division_id, school_id
       FROM student_forms
       WHERE id = :student_id
         AND division_id IN (SELECT id FROM divisions WHERE teacher_id = :teacher_id)
@@ -311,6 +367,13 @@ exports.updateAttendance = async (req, res) => {
     }
 
     const { class_id, division_id } = student[0];
+
+    // QA-043: past date -> edit request for School Admin approval (no direct write, no push)
+    if (date < indiaToday()) {
+      return res.json(await submitEditRequests(teacher.id, date, [
+        { student_id: Number(student_id), class_id, division_id, school_id: student[0].school_id || teacher.school_id, status },
+      ]));
+    }
 
     // 🔹 Update attendance
     await sequelize.query(
