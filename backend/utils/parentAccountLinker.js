@@ -1,4 +1,4 @@
-const bcrypt = require("bcryptjs");
+const bcrypt = require("./password");
 const { QueryTypes } = require("sequelize");
 const sequelize = require("../config/db");
 

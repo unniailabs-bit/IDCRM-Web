@@ -1,6 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 
 // ---------------- Create Trust ----------------
 const createTrust = async (req, res) => {

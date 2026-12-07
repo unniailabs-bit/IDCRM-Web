@@ -1,7 +1,7 @@
 const { QueryTypes } = require('sequelize');
 const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 
 // Helper to log debug messages with timestamp
 const log = (message, data = null) => {

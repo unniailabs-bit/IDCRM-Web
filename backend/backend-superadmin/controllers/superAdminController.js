@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 const SuperAdmin = require('../models/superAdminModel');
 const { sendOTPEmail } = require('../../utils/mailer');
 

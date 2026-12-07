@@ -1,6 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
-const bcrypt = require('bcryptjs'); // <-- add this for password hashing
+const bcrypt = require('../../utils/password'); // <-- add this for password hashing
 
 // ---------------- Add Teacher ----------------
 exports.addTeacher = async (req, res) => {

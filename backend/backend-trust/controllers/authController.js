@@ -1,6 +1,6 @@
 // backend-trust/controllers/authController.js
 const { QueryTypes, Op } = require('sequelize');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 const jwt = require('jsonwebtoken');
 const sequelize = require('../../config/db');
 const { sendOTPEmail } = require('../../utils/mailer');

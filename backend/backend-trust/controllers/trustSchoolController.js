@@ -1,7 +1,7 @@
 const { QueryTypes } = require('sequelize');
 const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 
 const INTEGER_MAX = 2147483647;
 const isDbTeacherId = (id) => Number.isInteger(id) && id > 0 && id <= INTEGER_MAX;

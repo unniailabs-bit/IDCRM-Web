@@ -1,6 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../../config/db');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('../../utils/password');
 
 const SuperAdmin = sequelize.define(
   'SuperAdmin',

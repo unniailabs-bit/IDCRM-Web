@@ -1,4 +1,4 @@
-const bcrypt = require("bcryptjs");
+const bcrypt = require("../../utils/password");
 const jwt = require("jsonwebtoken");
 const { QueryTypes } = require("sequelize");
 const sequelize = require("../../config/db");
