@@ -1,4 +1,5 @@
 const multer = require("multer");
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const path = require("path");
 const fs = require("fs");
 const { QueryTypes } = require("sequelize");
@@ -30,7 +31,7 @@ const fileFilter = (req, file, cb) => {
   if (mimetype && extname) {
     return cb(null, true);
   } else {
-    cb(new Error("Only image files are allowed!"));
+    cb(clientError("Only image files are allowed!"));
   }
 };
 

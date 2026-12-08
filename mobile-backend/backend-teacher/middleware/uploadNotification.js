@@ -1,4 +1,5 @@
 const multer = require("multer");
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const path = require("path");
 const fs = require("fs");
 
@@ -33,7 +34,7 @@ const fileFilter = (req, file, cb) => {
     if (extname && mimetype) {
         cb(null, true);
     } else {
-        cb(new Error("Only images (jpeg, jpg, png) are allowed"));
+        cb(clientError("Only images (jpeg, jpg, png) are allowed"));
     }
 };
 

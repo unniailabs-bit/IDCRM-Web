@@ -2,6 +2,7 @@ const express = require("express");
 const { getStudentForms, updateFormStatus, requestCorrection, updateStudentForm, bulkUpdateFormStatus, deleteStudentForms } = require("../controllers/teacherStudentFormsController");
 const { verifyTeacher } = require("../middleware/auth");
 const multer = require('multer');
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const path = require('path');
 const fs = require('fs');
 
@@ -34,7 +35,7 @@ const fileFilter = (req, file, cb) => {
         if (isZipExt) { // Trust extension primarily for zips as mimetype can vary
             return cb(null, true);
         } else {
-            return cb(new Error('Only .zip files are allowed for bulk upload!'));
+            return cb(clientError('Only .zip files are allowed for bulk upload!'));
         }
     }
 
@@ -44,7 +45,7 @@ const fileFilter = (req, file, cb) => {
     if (mimetype && extname) {
         return cb(null, true);
     } else {
-        cb(new Error('Only image files are allowed!'));
+        cb(clientError('Only image files are allowed!'));
     }
 };
 

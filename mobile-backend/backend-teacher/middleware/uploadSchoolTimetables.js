@@ -1,4 +1,5 @@
 const multer = require("multer");
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const path = require("path");
 const fs = require("fs");
 
@@ -23,7 +24,7 @@ const fileFilter = (req, file, cb) => {
     if (allowedTypes.includes(ext)) {
         cb(null, true);
     } else {
-        cb(new Error("Invalid file type. Only PDF and images are allowed."), false);
+        cb(clientError("Invalid file type. Only PDF and images are allowed."), false);
     }
 };
 

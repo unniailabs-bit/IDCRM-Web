@@ -51,6 +51,7 @@ const attendanceEditRequestsRoutes = require('./backend-school/routes/attendance
 const resetPasswordRoutes = require('./backend-school/routes/resetPasswordRoutes');
 // ------------------- App Setup -------------------
 const app = express();
+const { notFound, errorHandler, clientError } = require('./utils/errorHandler'); // QA-013
 // QA-061: behind Cloud Run, trust exactly one proxy hop so req.ip is the real client address
 // (with no setting every user looked like the same address; "true" would let clients fake it)
 app.set('trust proxy', 1);
@@ -96,7 +97,8 @@ app.use(
         return callback(null, true);
       }
 
-      callback(new Error('Not allowed by CORS'));
+      // QA-013: 403 JSON instead of a 500 HTML page
+      callback(clientError('Not allowed by CORS', 403));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
@@ -200,6 +202,10 @@ app.use('/api/student/public', require('./backend-school/routes/publicStudentRou
 app.use('/api/student', require('./backend-school/routes/publicVerifyStudentRoutes'));
 app.use('/api/public/book-demo', require('./backend-superadmin/routes/bookDemoRoutes'));
 app.use('/api/teacher', studentFormShareRoutes);
+
+// QA-013: JSON for unknown addresses and for every error no route handled (must stay after all routes)
+app.use(notFound);
+app.use(errorHandler);
 
 // ------------------- Database Sync -------------------
 sequelize

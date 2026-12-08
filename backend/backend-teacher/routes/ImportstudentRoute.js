@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const multer = require("multer");
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const path = require("path");
 const fs = require("fs");
 const { importStudentsExcel } = require("../controllers/ImportstudentController");
@@ -26,7 +27,7 @@ const fileFilter = (req, file, cb) => {
   if (mimetype || extname) {
     return cb(null, true);
   } else {
-    cb(new Error("Only Excel (.xlsx, .xls) and CSV files are allowed!"));
+    cb(clientError("Only Excel (.xlsx, .xls) and CSV files are allowed!"));
   }
 };
 

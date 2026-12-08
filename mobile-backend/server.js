@@ -9,6 +9,7 @@ const { startAutoDeleteCleanup } = require("./utils/autoDeleteCleanup");
 dotenv.config();
 
 const app = express();
+const { notFound, errorHandler } = require("./utils/errorHandler"); // QA-013
 
 // Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers.
 // QA-061: exactly one hop (Cloud Run), so req.ip is the real client and cannot be faked with X-Forwarded-For
@@ -117,6 +118,10 @@ app.get("/", (req, res) => {
     message: "Teacher backend running 🚀"
   });
 });
+
+// QA-013: JSON for unknown addresses and for every error no route handled (must stay after all routes)
+app.use(notFound);
+app.use(errorHandler);
 
 // Server start
 const PORT = process.env.PORT || 5000;

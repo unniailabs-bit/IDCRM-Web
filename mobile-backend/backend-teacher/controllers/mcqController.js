@@ -2,6 +2,7 @@
 const { QueryTypes } = require("sequelize");
 const { sendPushToClass } = require("../../utils/pushNotification");
 const multer = require("multer");
+const { clientError } = require("../../utils/errorHandler"); // QA-013: wrong file type -> 400 with this message, not 500
 const ExcelJS = require("exceljs");
 const fs = require("fs");
 const path = require("path");
@@ -883,7 +884,7 @@ const mcqImageFileFilter = (req, file, cb) => {
   if (allowed.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files (jpg, png, gif, webp) are allowed'), false);
+    cb(clientError('Only image files (jpg, png, gif, webp) are allowed'), false);
   }
 };
 
