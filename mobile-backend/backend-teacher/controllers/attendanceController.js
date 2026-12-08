@@ -6,9 +6,8 @@ const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 // QA-043: same rule as the website - changes to a PAST date are not written directly but
 // submitted as attendance_edit_requests for School Admin approval. "Today" is the India date
 // (Cloud Run runs in UTC; the app sends the phone's local date).
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const indiaToday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+// QA-044: India date helpers shared with the main API; future dates are refused.
+const { indiaToday, isDateString } = require("../../utils/indiaTime");
 
 async function submitEditRequests(teacherId, date, items) {
   // items: [{ student_id, class_id, division_id, school_id, status }]
@@ -111,11 +110,15 @@ exports.markAttendance = async (req, res) => {
     const teacher = req.teacher;
     const { date, attendance } = req.body;
 
-    if (!date || !DATE_RE.test(date) || !Array.isArray(attendance) || attendance.length === 0) {
+    if (!isDateString(date) || !Array.isArray(attendance) || attendance.length === 0) {
       return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Attendance data is missing or invalid."
       });
+    }
+
+    if (date > indiaToday()) { // QA-044
+      return res.status(res.errorStatus(400)).json({ success: false, message: "Attendance can't be marked for a future date." });
     }
 
     // 🔹 Step 0: Check School Calendar (Holiday Check)
@@ -146,7 +149,7 @@ exports.markAttendance = async (req, res) => {
         success: false,
         isHoliday: true,
         type: calendarEntry.type,
-        message: `Today is a holiday: ${calendarEntry.title}. Attendance cannot be marked.`
+        message: `${date === indiaToday() ? "Today" : date} is a holiday: ${calendarEntry.title}. Attendance cannot be marked.` // QA-044
       });
     }
 
@@ -305,11 +308,15 @@ exports.updateAttendance = async (req, res) => {
     const teacher = req.teacher;
     const { student_id, date, status } = req.body;
 
-    if (!student_id || !date || !DATE_RE.test(date) || !["present", "absent"].includes(status)) {
+    if (!student_id || !isDateString(date) || !["present", "absent"].includes(status)) {
       return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Student ID, date, or status is missing."
       });
+    }
+
+    if (date > indiaToday()) { // QA-044
+      return res.status(res.errorStatus(400)).json({ success: false, message: "Attendance can't be marked for a future date." });
     }
 
     // 🔹 Step 0: Check School Calendar (Holiday Check)
@@ -338,7 +345,7 @@ exports.updateAttendance = async (req, res) => {
         success: false,
         isHoliday: true,
         type: calendarEntry.type,
-        message: `Today is a holiday: ${calendarEntry.title}. Attendance cannot be marked.`
+        message: `${date === indiaToday() ? "Today" : date} is a holiday: ${calendarEntry.title}. Attendance cannot be marked.` // QA-044
       });
     }
 

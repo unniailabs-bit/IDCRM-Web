@@ -2,6 +2,8 @@ const { QueryTypes } = require("sequelize");
 const { classKey, divisionKey, rollKey } = require("../../utils/sortKeys");
 const sequelize = require("../../config/db");
 const { sendPushToUsers } = require("../../utils/pushNotification");
+// QA-044: India dates; no future dates; holidays of the teacher's own school only
+const { indiaToday, isDateString } = require("../../utils/indiaTime");
 
 /**
  * ======================================
@@ -175,10 +177,7 @@ exports.getAttendanceRegister = async (req, res) => {
         let { month, division_id } = req.query;
 
         if (!month) {
-            const today = new Date();
-            const year = today.getFullYear();
-            const m = String(today.getMonth() + 1).padStart(2, '0');
-            month = `${year}-${m}`;
+            month = indiaToday().slice(0, 7); // QA-044: the current month in India (YYYY-MM)
         }
 
         const [yearStr, monthStr] = month.split('-');
@@ -298,9 +297,14 @@ exports.markAttendance = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid attendance data provided" });
         }
 
-        // Determine today's date string (YYYY-MM-DD)
-        const now = new Date();
-        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        // QA-044: a real YYYY-MM-DD date, never in the future; "today" is the India date (the server runs in UTC)
+        if (!isDateString(date)) {
+            return res.status(400).json({ success: false, message: "Invalid date. Use YYYY-MM-DD." });
+        }
+        const todayStr = indiaToday();
+        if (date > todayStr) {
+            return res.status(400).json({ success: false, message: "Attendance can't be marked for a future date." });
+        }
         const isPastDate = date < todayStr;
 
         // Check School Calendar
@@ -309,8 +313,9 @@ exports.markAttendance = async (req, res) => {
                 `SELECT title, type, is_attendance_required 
          FROM school_calendar 
          WHERE calendar_date = :date::date 
+           AND school_id = :schoolId -- QA-044: only this teacher's school
            AND is_active = true`,
-                { replacements: { date }, type: QueryTypes.SELECT }
+                { replacements: { date, schoolId: req.user?.school_id ?? null }, type: QueryTypes.SELECT }
             );
 
             if (calendarEntry && !calendarEntry.is_attendance_required) {
@@ -513,9 +518,14 @@ exports.updateAttendance = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid parameters provided" });
         }
 
-        // Determine today's date string
-        const now = new Date();
-        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        // QA-044: a real YYYY-MM-DD date, never in the future; "today" is the India date (the server runs in UTC)
+        if (!isDateString(date)) {
+            return res.status(400).json({ success: false, message: "Invalid date. Use YYYY-MM-DD." });
+        }
+        const todayStr = indiaToday();
+        if (date > todayStr) {
+            return res.status(400).json({ success: false, message: "Attendance can't be marked for a future date." });
+        }
         const isPastDate = date < todayStr;
 
         try {
@@ -523,8 +533,9 @@ exports.updateAttendance = async (req, res) => {
                 `SELECT title, type, is_attendance_required
          FROM school_calendar
          WHERE calendar_date = :date::date
+           AND school_id = :schoolId -- QA-044: only this teacher's school
            AND is_active = true`,
-                { replacements: { date }, type: QueryTypes.SELECT }
+                { replacements: { date, schoolId: req.user?.school_id ?? null }, type: QueryTypes.SELECT }
             );
 
             if (calendarEntry && !calendarEntry.is_attendance_required) {
