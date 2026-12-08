@@ -1,11 +1,14 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
 
+// QA-056: the school always comes from the school-admin token, never from the request
+const ownSchool = (req) => Number(req.user.school_id);
+const isId = (v) => /^\d+$/.test(String(v));
+
 // ---------------- Add Appointment ----------------
 exports.addAppointment = async (req, res) => {
   try {
     const { 
-      school_id, 
       teacher_name, 
       designation, 
       email, 
@@ -15,8 +18,13 @@ exports.addAppointment = async (req, res) => {
       operational_notes 
     } = req.body;
 
-    if (!school_id || !teacher_name) {
-      return res.status(400).json({ success: false, message: 'School ID and Teacher Name are required' });
+    const school_id = ownSchool(req);
+    const bodySchool = req.body.school_id;
+    if (bodySchool !== undefined && bodySchool !== null && bodySchool !== '' && Number(bodySchool) !== school_id) {
+      return res.status(403).json({ success: false, message: 'You can only add appointments for your own school' });
+    }
+    if (!teacher_name) {
+      return res.status(400).json({ success: false, message: 'Teacher Name is required' });
     }
 
     const query = `
@@ -57,8 +65,11 @@ exports.getAppointments = async (req, res) => {
   try {
     const { school_id } = req.params;
 
-    if (!school_id) {
+    if (!isId(school_id)) {
       return res.status(400).json({ success: false, message: 'School ID is required' });
+    }
+    if (Number(school_id) !== ownSchool(req)) {
+      return res.status(403).json({ success: false, message: "You can only view your own school's appointments" });
     }
 
     const appointments = await sequelize.query(
@@ -88,12 +99,12 @@ exports.updateAppointment = async (req, res) => {
       operational_notes 
     } = req.body;
 
-    if (!appointment_id) {
+    if (!isId(appointment_id)) {
       return res.status(400).json({ success: false, message: 'Appointment ID is required' });
     }
 
     const updates = [];
-    const replacements = { appointment_id };
+    const replacements = { appointment_id, school_id: ownSchool(req) };
 
     if (teacher_name !== undefined) { updates.push('teacher_name = :teacher_name'); replacements.teacher_name = teacher_name; }
     if (designation !== undefined) { updates.push('designation = :designation'); replacements.designation = designation; }
@@ -112,7 +123,7 @@ exports.updateAppointment = async (req, res) => {
     const query = `
       UPDATE appointments 
       SET ${updates.join(', ')}
-      WHERE id = :appointment_id
+      WHERE id = :appointment_id AND school_id = :school_id
       RETURNING *;
     `;
 
@@ -135,14 +146,17 @@ exports.deleteAppointment = async (req, res) => {
   try {
     const { appointment_id } = req.params;
 
-    if (!appointment_id) {
+    if (!isId(appointment_id)) {
       return res.status(400).json({ success: false, message: 'Appointment ID is required' });
     }
 
-    await sequelize.query(
-      `DELETE FROM appointments WHERE id = :appointment_id`,
-      { replacements: { appointment_id }, type: QueryTypes.DELETE }
+    const deleted = await sequelize.query(
+      `DELETE FROM appointments WHERE id = :appointment_id AND school_id = :school_id RETURNING id`,
+      { replacements: { appointment_id, school_id: ownSchool(req) }, type: QueryTypes.SELECT }
     );
+    if (!deleted.length) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
 
     res.status(200).json({ success: true, message: '✅ Appointment deleted successfully' });
 

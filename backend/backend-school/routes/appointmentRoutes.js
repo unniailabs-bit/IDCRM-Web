@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const appointmentController = require('../controllers/appointmentController');
+const { verifySchoolAdmin } = require('../middleware/authMiddleware');
+
+// QA-056: school-admin login required; each school sees and changes only its own appointments
+router.use(verifySchoolAdmin);
 
 // ---------------- Appointment Routes ----------------
 // Add Appointment
