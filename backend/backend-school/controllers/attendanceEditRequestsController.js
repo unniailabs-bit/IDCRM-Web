@@ -82,7 +82,7 @@ exports.getEditRequests = async (req, res) => {
         return res.json({ success: true, data: requests, summary: summary || { pending: '0', approved: '0', rejected: '0' } });
     } catch (error) {
         console.error("🔥 Error in getEditRequests:", error);
-        return res.status(500).json({ success: false, message: error.message || "Failed to fetch edit requests" });
+        return res.status(500).json({ success: false, message: "Failed to fetch edit requests" }); // QA-016: no database error text in the reply (it is in the log above)
     }
 };
 
@@ -149,7 +149,7 @@ exports.approveEditRequest = async (req, res) => {
         return res.json({ success: true, message: "Attendance edit request approved and applied." });
     } catch (error) {
         console.error("🔥 Error in approveEditRequest:", error);
-        return res.status(500).json({ success: false, message: error.message || "Failed to approve edit request" });
+        return res.status(500).json({ success: false, message: "Failed to approve edit request" }); // QA-016: no database error text in the reply (it is in the log above)
     }
 };
 
@@ -192,7 +192,7 @@ exports.rejectEditRequest = async (req, res) => {
         return res.json({ success: true, message: "Attendance edit request rejected." });
     } catch (error) {
         console.error("🔥 Error in rejectEditRequest:", error);
-        return res.status(500).json({ success: false, message: error.message || "Failed to reject edit request" });
+        return res.status(500).json({ success: false, message: "Failed to reject edit request" }); // QA-016: no database error text in the reply (it is in the log above)
     }
 };
 
@@ -269,6 +269,6 @@ exports.bulkReviewRequests = async (req, res) => {
         });
     } catch (error) {
         console.error("🔥 Error in bulkReviewRequests:", error);
-        return res.status(500).json({ success: false, message: error.message || "Failed to bulk review requests" });
+        return res.status(500).json({ success: false, message: "Failed to bulk review requests" }); // QA-016: no database error text in the reply (it is in the log above)
     }
 };

@@ -1,6 +1,8 @@
 // backend-superadmin/routes/schoolRoutes.js
 const express = require('express');
 const router = express.Router();
+const { numericIdParams, isNumericId } = require('../../utils/idParams');
+numericIdParams(router, ['class_id', 'teacher_id', 'division_id']); // QA-016: bad ids -> 400 (`id` is handled below)
 const {
   createSchool,
   updateSchool,
@@ -27,7 +29,8 @@ const { verifySuperAdmin } = require('../middleware/authMiddleware');
 // QA-015: this router is mounted at /api/school before the school-admin routers, so `/:id` used to catch every
 // single-word path such as /api/school/pending-ids or /api/school/status-list. School ids are numbers: anything
 // else leaves this router ('router') and reaches the routers mounted after it (or the JSON 404).
-router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('router')));
+// QA-016: same id range as utils/idParams (1 .. 2147483647), so 99999999999 no longer reaches SQL either.
+router.param('id', (req, res, next, id) => (isNumericId(id) ? next() : next('router')));
 
 // ---------------- Create a new School ----------------
 router.post('/create', verifySuperAdmin, createSchool);
