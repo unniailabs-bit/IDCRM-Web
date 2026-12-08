@@ -1,13 +1,24 @@
 ﻿const sequelize = require("../../config/db");
 
+// QA-034: ids from the request must be whole positive numbers (Postgres integer range)
+const MAX_ID = 2147483647;
+const toId = (v) => {
+  const s = typeof v === "number" ? String(v) : v;
+  return typeof s === "string" && /^[1-9]\d{0,9}$/.test(s) && Number(s) <= MAX_ID ? Number(s) : null;
+};
+const MAX_PRACTICE_QUESTIONS = 500;
+
 /**
  * START PRACTICE
- * Creates a new practice session
+ * Creates a new practice session.
+ * QA-034: the app sends the quiz's question ids (`mcq_ids`); the session's total is the
+ * number of those that are active questions of the student's own class. Without
+ * `mcq_ids` (older callers) the total is all active questions of the class / material.
  */
 exports.startPractice = async (req, res) => {
   try {
     const student = req.student;
-    const { material_id } = req.body;
+    const { material_id, mcq_ids } = req.body || {};
 
     if (!student || !student.id) {
       return res.status(401).json({
@@ -16,29 +27,58 @@ exports.startPractice = async (req, res) => {
       });
     }
 
-    // Count total MCQs for student class & division
-    const [result] = await sequelize.query(
-      `
-      SELECT COUNT(*)::int AS total
-      FROM mcq_questions
-      WHERE class_id = :class_id
-        AND division_id = :division_id
-        AND school_id = :school_id
-        AND is_active = true
-        ${material_id ? "AND material_id = :material_id" : ""}
-      `,
-      {
-        replacements: {
-          class_id: student.class_id,
-          division_id: student.division_id,
-          school_id: student.school_id,
-          material_id: material_id || null
-        },
-        type: sequelize.QueryTypes.SELECT
-      }
-    );
+    const scope = {
+      class_id: student.class_id,
+      division_id: student.division_id,
+      school_id: student.school_id
+    };
+    let total;
 
-    if (result.total === 0) {
+    if (mcq_ids !== undefined && mcq_ids !== null) {
+      const ids = Array.isArray(mcq_ids) ? mcq_ids.map(toId) : [null];
+      if (ids.length === 0 || ids.length > MAX_PRACTICE_QUESTIONS || ids.includes(null)) {
+        return res.status(res.errorStatus(400)).json({
+          success: false,
+          message: "Invalid question list. Please go back and try again."
+        });
+      }
+      const [row] = await sequelize.query(
+        `
+        SELECT COUNT(*)::int AS total
+        FROM mcq_questions
+        WHERE id IN (:ids)
+          AND class_id = :class_id
+          AND division_id = :division_id
+          AND school_id = :school_id
+          AND is_active = true
+        `,
+        { replacements: { ...scope, ids: [...new Set(ids)] }, type: sequelize.QueryTypes.SELECT }
+      );
+      total = row.total;
+    } else {
+      const materialId = material_id === undefined || material_id === null || material_id === "" ? null : toId(material_id);
+      if (materialId === null && !(material_id === undefined || material_id === null || material_id === "")) {
+        return res.status(res.errorStatus(400)).json({
+          success: false,
+          message: "Invalid material."
+        });
+      }
+      const [row] = await sequelize.query(
+        `
+        SELECT COUNT(*)::int AS total
+        FROM mcq_questions
+        WHERE class_id = :class_id
+          AND division_id = :division_id
+          AND school_id = :school_id
+          AND is_active = true
+          ${materialId ? "AND material_id = :material_id" : ""}
+        `,
+        { replacements: { ...scope, material_id: materialId }, type: sequelize.QueryTypes.SELECT }
+      );
+      total = row.total;
+    }
+
+    if (total === 0) {
       return res.status(res.errorStatus(404)).json({
         success: false,
         message: "No practice questions are available for this topic."
@@ -48,17 +88,15 @@ exports.startPractice = async (req, res) => {
     const [session] = await sequelize.query(
       `
       INSERT INTO mcq_practice_sessions
-      (student_id, school_id, class_id, division_id, total_questions)
-      VALUES (:student_id, :school_id, :class_id, :division_id, :total_questions)
-      RETURNING *
+      (student_id, school_id, class_id, division_id, total_questions, started_at)
+      VALUES (:student_id, :school_id, :class_id, :division_id, :total_questions, NOW())
+      RETURNING id
       `,
       {
         replacements: {
           student_id: student.id,
-          school_id: student.school_id,
-          class_id: student.class_id,
-          division_id: student.division_id,
-          total_questions: result.total
+          ...scope,
+          total_questions: total
         },
         type: sequelize.QueryTypes.INSERT
       }
@@ -67,7 +105,7 @@ exports.startPractice = async (req, res) => {
     res.json({
       success: true,
       practice_id: session[0].id,
-      total_questions: result.total
+      total_questions: total
     });
 
   } catch (err) {
@@ -81,12 +119,16 @@ exports.startPractice = async (req, res) => {
 
 /**
  * SUBMIT PRACTICE
- * Submits all answers at once
+ * Submits all answers at once.
+ * QA-034: only the student's own, not yet submitted session; each question counts once;
+ * only active questions of the student's class count; score = correct / session total
+ * (unanswered questions count as not correct).
  */
 exports.submitPractice = async (req, res) => {
+  let transaction;
   try {
     const student = req.student;
-    const { practice_id, answers } = req.body;
+    const { practice_id, answers } = req.body || {};
 
     if (!student || !student.id) {
       return res.status(401).json({
@@ -95,10 +137,17 @@ exports.submitPractice = async (req, res) => {
       });
     }
 
-    if (!practice_id) {
+    if (practice_id === undefined || practice_id === null || practice_id === "") {
       return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Practice session ID is missing. Please restart."
+      });
+    }
+    const practiceId = toId(practice_id);
+    if (practiceId === null) {
+      return res.status(res.errorStatus(400)).json({
+        success: false,
+        message: "Invalid practice session. Please restart."
       });
     }
 
@@ -108,53 +157,121 @@ exports.submitPractice = async (req, res) => {
         message: "Please answer at least one question before submitting."
       });
     }
+    if (answers.length > MAX_PRACTICE_QUESTIONS) {
+      return res.status(res.errorStatus(400)).json({
+        success: false,
+        message: "Too many answers."
+      });
+    }
+
+    // Each question once (the first answer wins)
+    const answerById = new Map();
+    for (const ans of answers) {
+      const mcqId = ans && typeof ans === "object" ? toId(ans.mcq_id) : null;
+      const selected = ans && typeof ans === "object" ? ans.selected_answer : undefined;
+      if (mcqId === null || typeof selected !== "string" || selected.length > 255) {
+        return res.status(res.errorStatus(400)).json({
+          success: false,
+          message: "Invalid answer data. Please try again."
+        });
+      }
+      if (!answerById.has(mcqId)) answerById.set(mcqId, selected);
+    }
+
+    transaction = await sequelize.transaction();
+
+    const [session] = await sequelize.query(
+      `
+      SELECT id, total_questions, completed_at
+      FROM mcq_practice_sessions
+      WHERE id = :practice_id AND student_id = :student_id
+      FOR UPDATE
+      `,
+      {
+        replacements: { practice_id: practiceId, student_id: student.id },
+        type: sequelize.QueryTypes.SELECT,
+        transaction
+      }
+    );
+
+    if (!session) {
+      await transaction.rollback();
+      return res.status(res.errorStatus(404)).json({
+        success: false,
+        message: "Practice session not found. Please restart."
+      });
+    }
+    if (session.completed_at) {
+      await transaction.rollback();
+      return res.status(res.errorStatus(409)).json({
+        success: false,
+        message: "This practice was already submitted."
+      });
+    }
+
+    const totalQuestions = Number(session.total_questions) || 0;
+    if (answerById.size > totalQuestions) {
+      await transaction.rollback();
+      return res.status(res.errorStatus(400)).json({
+        success: false,
+        message: "More answers than questions in this practice."
+      });
+    }
+
+    const mcqs = await sequelize.query(
+      `
+      SELECT id, question, option_a, option_b, option_c, option_d, correct_answer, explanation
+      FROM mcq_questions
+      WHERE id IN (:ids)
+        AND class_id = :class_id
+        AND division_id = :division_id
+        AND school_id = :school_id
+        AND is_active = true
+      `,
+      {
+        replacements: {
+          ids: [...answerById.keys()],
+          class_id: student.class_id,
+          division_id: student.division_id,
+          school_id: student.school_id
+        },
+        type: sequelize.QueryTypes.SELECT,
+        transaction
+      }
+    );
+    const mcqById = new Map(mcqs.map((m) => [Number(m.id), m]));
 
     let correct = 0;
     let wrong = 0;
     const results = [];
 
-    for (const ans of answers) {
-      const [mcq] = await sequelize.query(
-        `
-        SELECT id, question, option_a, option_b, option_c, option_d, correct_answer, explanation
-        FROM mcq_questions
-        WHERE id = :mcq_id
-        `,
-        {
-          replacements: { mcq_id: ans.mcq_id },
-          type: sequelize.QueryTypes.SELECT
-        }
-      );
-
+    for (const [mcqId, selected] of answerById) {
+      const mcq = mcqById.get(mcqId);
       if (!mcq) {
-        results.push({
-          mcq_id: ans.mcq_id,
-          status: "not_found"
-        });
+        results.push({ mcq_id: mcqId, status: "not_found" });
         continue;
       }
 
-      const isCorrect = mcq.correct_answer === ans.selected_answer;
-
+      const isCorrect = mcq.correct_answer === selected;
       if (isCorrect) correct++;
       else wrong++;
 
       results.push({
-        mcq_id: ans.mcq_id,
+        mcq_id: mcqId,
         question: mcq.question,
         option_a: mcq.option_a,
         option_b: mcq.option_b,
         option_c: mcq.option_c,
         option_d: mcq.option_d,
-        selected_answer: ans.selected_answer,
+        selected_answer: selected,
         correct_answer: mcq.correct_answer,
         is_correct: isCorrect,
         explanation: mcq.explanation
       });
     }
 
-    const totalProcessed = correct + wrong;
-    const percentage = totalProcessed > 0 ? ((correct / totalProcessed) * 100).toFixed(2) : "0.00";
+    const unanswered = Math.max(totalQuestions - correct - wrong, 0);
+    const percentage = totalQuestions > 0 ? ((correct / totalQuestions) * 100).toFixed(2) : "0.00";
 
     // Update session summary
     await sequelize.query(
@@ -167,45 +284,44 @@ exports.submitPractice = async (req, res) => {
       WHERE id = :practice_id
       `,
       {
-        replacements: {
-          correct,
-          wrong,
-          percentage,
-          practice_id
-        }
+        replacements: { correct, wrong, percentage, practice_id: practiceId },
+        transaction
       }
     );
 
     // Save individual results for unique tracking
-    for (const res of results) {
-      if (res.status === "not_found") continue;
+    for (const r of results) {
+      if (r.status === "not_found") continue;
       await sequelize.query(
         `
         INSERT INTO mcq_practice_results (student_id, mcq_id, is_correct, updated_at)
         VALUES (:student_id, :mcq_id, :is_correct, NOW())
-        ON CONFLICT (student_id, mcq_id) 
+        ON CONFLICT (student_id, mcq_id)
         DO UPDATE SET is_correct = EXCLUDED.is_correct, updated_at = NOW()
         `,
         {
-          replacements: {
-            student_id: student.id,
-            mcq_id: res.mcq_id,
-            is_correct: res.is_correct
-          }
+          replacements: { student_id: student.id, mcq_id: r.mcq_id, is_correct: r.is_correct },
+          transaction
         }
       );
     }
 
+    await transaction.commit();
+
     res.json({
       success: true,
-      total: correct + wrong,
+      total: totalQuestions,
+      total_questions: totalQuestions,
+      answered: correct + wrong,
       correct,
       wrong,
+      unanswered,
       percentage,
       results
     });
 
   } catch (err) {
+    if (transaction && !transaction.finished) await transaction.rollback().catch(() => {});
     console.error("Submit Practice Error:", err);
     res.status(res.errorStatus(500)).json({
       success: false,
