@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "check-deps": "node scripts/check-deps.js server.js"
   },
   "keywords": [],
   "author": "",

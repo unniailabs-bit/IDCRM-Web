@@ -7,15 +7,20 @@ WORKDIR /app
 # Copy package.json and package-lock.json to the working directory
 COPY package*.json ./
 
-# Install the application dependencies
-RUN npm install
+# QA-006: install exactly what package-lock.json lists, without devDependencies.
+# npm ci fails the build if package.json and package-lock.json disagree.
+RUN npm ci --omit=dev
 
-# QA-066: production mode at run time (set after npm install, so the install itself is unchanged):
+# QA-066: production mode at run time (set after the install, so the install itself is unchanged):
 # no SQL statement logging, no stack traces in error pages
 ENV NODE_ENV=production
 
 # Copy the rest of the application code to the working directory
 COPY . .
+
+# QA-006: fail the build if the server (or a migration it runs) uses a package that is not listed in
+# "dependencies", not installed or cannot load, or a local file it requires is missing (also wrong letter case)
+RUN node scripts/check-deps.js server.js migrations
 
 # Expose the port the app runs on
 EXPOSE 5000

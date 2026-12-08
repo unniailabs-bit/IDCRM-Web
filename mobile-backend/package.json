@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "migrate": "node migrations/run.js"
+    "migrate": "node migrations/run.js",
+    "check-deps": "node scripts/check-deps.js server.js migrations"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

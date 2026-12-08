@@ -8,12 +8,16 @@ COPY package*.json ./
 # QA-064: xlsx comes from the bundled SheetJS 0.20.3 file (not on npm); it must be there before npm install
 COPY vendor ./vendor
 
-# Install dependencies
-# Using npm install to handle package.json updates
-RUN npm install --only=production || npm install
+# QA-006: install exactly what package-lock.json lists, without devDependencies.
+# npm ci fails the build if package.json and package-lock.json disagree (no silent fallback).
+RUN npm ci --omit=dev
 
 # Copy application code
 COPY . .
+
+# QA-006: fail the build if the server uses a package that is not listed in "dependencies",
+# not installed or cannot load, or a local file it requires is missing (also wrong letter case)
+RUN node scripts/check-deps.js server.js
 
 # Stage 2: Production
 FROM node:20-alpine
