@@ -332,26 +332,38 @@ exports.deleteStudentForms = async (req, res) => {
 };
 
 // Activate/Deactivate form
+// QA-019: a missing or non-boolean `is_active` used to reach SQL (500), and a form that does not exist (or
+// belongs to another school) got "Form deactivated successfully" although nothing changed.
 exports.toggleFormActive = async (req, res) => {
   try {
     const schoolAdminId = req.user?.school_id;
-    const { formId } = req.params;
-    const { is_active } = req.body;
+    const { formId } = req.params; // numeric (QA-016 check on the route)
+    let { is_active } = req.body || {};
+    if (is_active === 'true') is_active = true;
+    if (is_active === 'false') is_active = false;
+    if (typeof is_active !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'is_active must be true or false' });
+    }
 
-    await sequelize.query(
-      `UPDATE student_forms 
+    const updated = await sequelize.query(
+      `UPDATE student_forms
        SET is_active = :is_active, updated_at = NOW()
        WHERE id = :formId AND school_id = :schoolId
-       RETURNING *;`,
+       RETURNING id, is_active;`,
       {
         replacements: { formId, schoolId: schoolAdminId, is_active },
-        type: QueryTypes.UPDATE
+        type: QueryTypes.SELECT
       }
     );
 
+    if (updated.length === 0) {
+      return res.status(404).json({ success: false, message: 'Form not found' });
+    }
+
     res.json({
       success: true,
-      message: `Form ${is_active ? 'activated' : 'deactivated'} successfully`
+      message: `Form ${is_active ? 'activated' : 'deactivated'} successfully`,
+      data: { id: updated[0].id, is_active: updated[0].is_active }
     });
   } catch (error) {
     console.error('Toggle form active error:', error);
