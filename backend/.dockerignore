@@ -12,3 +12,7 @@ yarn-error.log*
 uploads/*
 !uploads/.gitkeep
 
+
+# QA-065: never ship or upload the Firebase Admin key (Cloud Run gets it from Secret Manager)
+serviceAccountKey*.json
+**/serviceAccountKey*.json

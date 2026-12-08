@@ -1,22 +1,20 @@
 const admin = require("firebase-admin");
-const path = require("path");
-const fs = require("fs");
+const { loadServiceAccount } = require("./firebaseCredential");
 
-// Path to the service account key file
-const SERVICE_ACCOUNT_PATH = path.join(__dirname, "serviceAccountKey.json");
-
-if (fs.existsSync(SERVICE_ACCOUNT_PATH)) {
-  try {
-    const serviceAccount = require(SERVICE_ACCOUNT_PATH);
+// QA-065: key from FIREBASE_SERVICE_ACCOUNT (Secret Manager on Cloud Run), local file only as a dev fallback.
+// As before, the mobile API still starts without a key, with push notifications disabled.
+try {
+  const cred = loadServiceAccount();
+  if (cred) {
     admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
+      credential: admin.credential.cert(cred.account),
     });
-    console.log("✅ Firebase Admin SDK initialized successfully.");
-  } catch (error) {
-    console.error("❌ Firebase initialization error:", error.message);
+    console.log(`✅ Firebase Admin SDK initialized (project ${cred.account.project_id}, key from ${cred.source}).`);
+  } else {
+    console.warn("⚠️ Firebase key not found (FIREBASE_SERVICE_ACCOUNT not set, no config/serviceAccountKey.json). Push notifications will be disabled.");
   }
-} else {
-  console.warn("⚠️ Firebase serviceAccountKey.json not found. Push notifications will be disabled.");
+} catch (error) {
+  console.error("❌ Firebase initialization error:", error.message);
 }
 
 module.exports = admin;

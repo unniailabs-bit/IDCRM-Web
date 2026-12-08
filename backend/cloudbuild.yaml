@@ -21,6 +21,7 @@ steps:
           --region asia-south1 \
           --platform managed \
           --allow-unauthenticated \
-          --port 5000
+          --port 5000 \
+          --update-secrets FIREBASE_SERVICE_ACCOUNT=shikshalaya-firebase-admin-key:latest
     id: 'deploy-backend'
     waitFor: ['build-push-backend']

@@ -1,0 +1,10 @@
+# Files gcloud builds submit does not upload.
+# Same as gcloud's default when no .gcloudignore exists (it then follows .gitignore), plus the key.
+.gcloudignore
+.git
+.gitignore
+#!include:.gitignore
+
+# QA-065: never ship or upload the Firebase Admin key (Cloud Run gets it from Secret Manager)
+serviceAccountKey*.json
+**/serviceAccountKey*.json
