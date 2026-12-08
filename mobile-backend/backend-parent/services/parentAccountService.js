@@ -105,36 +105,6 @@ function issueParentToken(student, parentAccountId = null) {
     return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: PARENT_TOKEN_EXPIRY });
 }
 
-/**
- * Refresh a parent/student JWT token.
- * Accepts an expired token (ignoresExpiration) and re-issues a fresh one
- * only if the student record still exists in the DB.
- * Returns null if the token is invalid for any reason other than expiry.
- */
-async function refreshParentToken(oldToken) {
-    let decoded;
-    try {
-        decoded = jwt.verify(oldToken, process.env.JWT_SECRET, { ignoreExpiration: true });
-    } catch {
-        return null; // malformed / wrong secret
-    }
-    const studentId = decoded.active_student_id || decoded.id;
-    const student = await getStudentById(studentId);
-    if (!student) return null;
-
-    let parentAccountId = decoded.parent_account_id || null;
-    if (!parentAccountId && (await parentAccountsTableExists())) {
-        const [link] = await sequelize.query(
-            `SELECT parent_account_id FROM parent_student_links WHERE student_form_id = :studentId LIMIT 1`,
-            { replacements: { studentId }, type: QueryTypes.SELECT }
-        );
-        if (link?.parent_account_id) {
-            parentAccountId = link.parent_account_id;
-        }
-    }
-    return issueParentToken(student, parentAccountId);
-}
-
 const TEACHER_TOKEN_EXPIRY = process.env.TEACHER_TOKEN_EXPIRY || "90d";
 
 function issueTeacherToken(teacher) {
@@ -688,7 +658,6 @@ async function syncParentPasswordToLinkedStudents(parentAccountId, hashedPasswor
 }
 
 module.exports = {
-    refreshParentToken,
     parentAccountsTableExists,
     normalizeEmail,
     normalizePhone,

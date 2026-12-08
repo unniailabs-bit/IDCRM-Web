@@ -18,7 +18,6 @@ const {
   hashPasswordIfNeeded,
   syncParentPasswordToLinkedStudents,
   parentAccountsTableExists,
-  refreshParentToken,
 } = parentAccountService;
 
 // Legacy export kept for any external requires
@@ -96,31 +95,6 @@ exports.parentLogin = async (req, res) => {
   } catch (error) {
     console.error("Parent Login Error:", error);
     return res.status(200).json({ success: false, message: "Login failed. Please try again." });
-  }
-};
-
-// -----------------------------
-// Refresh Token
-// Accepts an expired token and re-issues a fresh JWT (90d).
-// The mobile app should call this when it receives a 401 from any endpoint.
-// -----------------------------
-exports.refreshToken = async (req, res) => {
-  try {
-    const token = req.headers.authorization?.split(" ")[1] || req.body.token;
-    if (!token) {
-      return res.status(200).json({ success: false, message: "Session token is missing. Please re-login." });
-    }
-    const newToken = await refreshParentToken(token);
-    if (!newToken) {
-      return res.status(200).json({
-        success: false,
-        message: "Invalid token — please login again",
-      });
-    }
-    return res.json({ success: true, token: newToken });
-  } catch (error) {
-    console.error("Refresh Token Error:", error);
-    return res.status(200).json({ success: false, message: "An error occurred. Please try again." });
   }
 };
 

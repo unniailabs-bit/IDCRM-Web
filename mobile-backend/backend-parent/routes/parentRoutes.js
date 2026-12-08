@@ -7,8 +7,7 @@ const adminAuth = require("../middleware/adminAuth");
 // POST /api/parent/login
 router.post("/login", parentController.parentLogin);
 
-// POST /api/parent/refresh-token  (accepts expired tokens, re-issues fresh JWT)
-router.post("/refresh-token", parentController.refreshToken);
+// QA-057: POST /api/parent/refresh-token removed (renewed any ever-valid token of any role; unused by the apps)
 
 router.get("/linked-students", parentAuth, parentController.getLinkedStudents);
 router.post("/switch-student", parentAuth, parentController.switchStudent);
