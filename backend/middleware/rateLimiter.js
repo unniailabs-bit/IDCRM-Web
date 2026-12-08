@@ -1,6 +1,8 @@
-// ------------------- Strict Login Rate Limiter -------------------
-// Rate limiting disabled by user request
-const loginLimiter = (req, res, next) => next();
+// ------------------- Login brute-force protection (QA-061) -------------------
+// Counts wrong passwords per account (email) and per address; see utils/loginGuard.js.
+// Used on the school, super-admin, teacher and trust logins and the teacher select-profile step.
+const { loginGuard, byEmail } = require("../utils/loginGuard");
+const loginLimiter = loginGuard(byEmail);
 
 // ------------------- Public API Rate Limiter -------------------
 // Rate limiting disabled by user request

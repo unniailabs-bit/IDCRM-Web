@@ -3,9 +3,10 @@ const router = express.Router();
 const parentController = require("../controllers/parentController");
 const parentAuth = require("../middleware/parentAuth");
 const adminAuth = require("../middleware/adminAuth");
+const { loginGuard, byPhone } = require("../../utils/loginGuard"); // QA-061
 
 // POST /api/parent/login
-router.post("/login", parentController.parentLogin);
+router.post("/login", loginGuard(byPhone), parentController.parentLogin);
 
 // QA-057: POST /api/parent/refresh-token removed (renewed any ever-valid token of any role; unused by the apps)
 

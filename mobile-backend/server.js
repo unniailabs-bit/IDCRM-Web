@@ -10,8 +10,9 @@ dotenv.config();
 
 const app = express();
 
-// Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers
-app.enable("trust proxy");
+// Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers.
+// QA-061: exactly one hop (Cloud Run), so req.ip is the real client and cannot be faked with X-Forwarded-For
+app.set("trust proxy", 1);
 
 // Middlewares
 app.use(cors());

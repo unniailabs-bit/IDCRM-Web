@@ -51,6 +51,9 @@ const attendanceEditRequestsRoutes = require('./backend-school/routes/attendance
 const resetPasswordRoutes = require('./backend-school/routes/resetPasswordRoutes');
 // ------------------- App Setup -------------------
 const app = express();
+// QA-061: behind Cloud Run, trust exactly one proxy hop so req.ip is the real client address
+// (with no setting every user looked like the same address; "true" would let clients fake it)
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
