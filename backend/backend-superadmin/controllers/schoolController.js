@@ -2,6 +2,7 @@ const { QueryTypes } = require('sequelize');
 const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 const bcrypt = require('../../utils/password');
+const { maskEmail } = require('../../utils/logMask');
 
 // Helper to log debug messages with timestamp
 const log = (message, data = null) => {
@@ -691,7 +692,7 @@ const resetSchoolPassword = async (req, res) => {
     );
 
     if (sendEmail) {
-      console.log(`Password reset email should be sent to ${school[0].email}`);
+      console.log(`Password reset email should be sent to ${maskEmail(school[0].email)} (school ${school[0].id})`);
     }
 
     res.json({
@@ -730,14 +731,8 @@ const sendSchoolCredentials = async (req, res) => {
     const recipientEmail = email || school[0].email;
     const loginPassword = password;
 
-    console.log('Email should be sent:', {
-      to: recipientEmail,
-      subject: `School Login Credentials - ${school[0].school_name}`,
-      school_name: school[0].school_name,
-      school_code: school[0].school_code,
-      email: school[0].email,
-      password: loginPassword
-    });
+    // QA-066: never log the password (this used to print it in plain text). NEW-11: no email is actually sent.
+    console.log(`Credentials email should be sent to ${maskEmail(recipientEmail)} (school ${school[0].id}); not implemented`);
 
     res.json({
       success: true,

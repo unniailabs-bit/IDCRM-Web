@@ -403,7 +403,7 @@ exports.importTeachersFromExcel = async (req, res) => {
         );
         insertedTeachers.push(result[0] || result);
       } catch (insertError) {
-        console.error(`Error inserting teacher ${teacher.email}:`, insertError);
+        console.error(`Error inserting teacher ${require('../../utils/logMask').maskEmail(teacher.email)}:`, insertError.message);
         errors.push({
           row: data.findIndex(r => getField(r, 'email') === teacher.email) + 2,
           errors: [`Failed to insert database record: ${insertError.message}`]

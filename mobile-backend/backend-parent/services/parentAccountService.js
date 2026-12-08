@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("../../utils/password");
 const { QueryTypes } = require("sequelize");
 const sequelize = require("../../config/db");
+const { maskPhone } = require("../../utils/logMask");
 
 let parentAccountsReady = null;
 
@@ -381,7 +382,7 @@ async function authenticateParent(phone, password) {
             normalizedPhone,
             password,
         );
-        console.log(`[Auth] No parent_accounts table. Legacy lookup for ${normalizedPhone}: ${legacyStudents.length} matches`);
+        console.log(`[Auth] No parent_accounts table. Legacy lookup for ${maskPhone(normalizedPhone)}: ${legacyStudents.length} matches`);
         return { parentAccount: null, students: legacyStudents };
     }
 
@@ -396,7 +397,7 @@ async function authenticateParent(phone, password) {
 
     if (parentAccount) {
         let accountPasswordOk = await passwordMatches(password, parentAccount.password);
-        console.log(`[Auth] parent_accounts id=${parentAccount.id} found for ${normalizedPhone}, password match: ${accountPasswordOk}`);
+        console.log(`[Auth] parent_accounts id=${parentAccount.id} found for ${maskPhone(normalizedPhone)}`);
 
         if (!accountPasswordOk) {
             // Parent account password doesn't match.
@@ -408,7 +409,7 @@ async function authenticateParent(phone, password) {
 
             // Strategy 1: phone-based lookup in student_forms
             const legacyCandidates = await findLegacyMatchedStudentsByPhone(normalizedPhone, password);
-            console.log(`[Auth] Legacy phone fallback for ${normalizedPhone}: ${legacyCandidates.length} matches`);
+            console.log(`[Auth] Legacy phone fallback for ${maskPhone(normalizedPhone)}: ${legacyCandidates.length} matches`);
 
             if (legacyCandidates.length === 0) {
                 // Strategy 2: check each linked student's own password
@@ -447,7 +448,7 @@ async function authenticateParent(phone, password) {
         }
 
         if (!accountPasswordOk) {
-            console.log(`[Auth] All password checks failed for ${normalizedPhone}`);
+            console.log(`[Auth] Login failed for ${maskPhone(normalizedPhone)}`);
             return { parentAccount: null, students: [] };
         }
 

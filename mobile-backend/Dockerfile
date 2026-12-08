@@ -10,6 +10,10 @@ COPY package*.json ./
 # Install the application dependencies
 RUN npm install
 
+# QA-066: production mode at run time (set after npm install, so the install itself is unchanged):
+# no SQL statement logging, no stack traces in error pages
+ENV NODE_ENV=production
+
 # Copy the rest of the application code to the working directory
 COPY . .
 

@@ -20,6 +20,9 @@ FROM node:20-alpine
 
 WORKDIR /app
 
+# QA-066: production mode (no SQL statement logging, strict CORS allow-list, no stack traces in error pages)
+ENV NODE_ENV=production
+
 # Copy application files and node_modules from the builder stage.
 # This eliminates npm cache and any temporary build files, significantly reducing image size.
 COPY --from=builder /app .

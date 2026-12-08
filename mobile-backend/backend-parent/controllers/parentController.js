@@ -528,7 +528,7 @@ exports.adminResetPassword = async (req, res) => {
       { replacements: { password: hashed, phone: normalizedPhone }, type: QueryTypes.UPDATE },
     );
 
-    console.log(`[AdminReset] Password reset for phone ${normalizedPhone}:`, results);
+    console.log(`[AdminReset] Password reset for phone ${require("../../utils/logMask").maskPhone(normalizedPhone)}:`, results);
 
     return res.json({
       success: true,

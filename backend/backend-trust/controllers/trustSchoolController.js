@@ -2,6 +2,7 @@ const { QueryTypes } = require('sequelize');
 const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 const bcrypt = require('../../utils/password');
+const { maskEmail } = require('../../utils/logMask');
 
 const INTEGER_MAX = 2147483647;
 const isDbTeacherId = (id) => Number.isInteger(id) && id > 0 && id <= INTEGER_MAX;
@@ -1090,7 +1091,7 @@ const resetSchoolPassword = async (req, res) => {
 
     // TODO: Send email if sendEmail is true
     if (sendEmail) {
-      console.log(`Password reset email should be sent to ${school[0].email}`);
+      console.log(`Password reset email should be sent to ${maskEmail(school[0].email)} (school ${school[0].id})`);
     }
 
     res.json({
@@ -1158,7 +1159,8 @@ const sendSchoolCredentials = async (req, res) => {
     };
 
     // Placeholder for email sending
-    console.log('Email should be sent:', emailContent);
+    // QA-066: never log the email body (it contains the password). NEW-11: no email is actually sent.
+    console.log(`Credentials email should be sent to ${maskEmail(emailContent.to)} (school ${school[0].id}); not implemented`);
 
     res.json({
       success: true,

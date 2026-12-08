@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { maskEmail } = require('./logMask');
 require('dotenv').config();
 
 const transporter = nodemailer.createTransport({
@@ -65,7 +66,7 @@ const sendOTPEmail = async (to, otp) => {
   };
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`OTP email sent successfully to ${to}`);
+    console.log(`OTP email sent successfully to ${maskEmail(to)}`);
   } catch (error) {
     console.error(` Error sending OTP email to ${to}:`, error);
     throw new Error('Failed to send OTP email');
@@ -111,7 +112,7 @@ const sendAdminDemoNotification = async (adminEmail, demoData) => {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`Admin notification sent successfully to ${adminEmail}`);
+    console.log(`Admin notification sent successfully to ${maskEmail(adminEmail)}`);
   } catch (error) {
     console.error(` Error sending admin notification to ${adminEmail}:`, error);
     // Don't throw here to allow other notifications to proceed if one fails

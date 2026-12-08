@@ -3,6 +3,7 @@ const sequelize = require('../../config/db');
 const bcrypt = require('../../utils/password');
 const jwt = require('jsonwebtoken');
 const { sendOTPEmail } = require('../../utils/mailer');
+const { maskEmail } = require('../../utils/logMask');
 
 // ---------------- School Login ----------------
 const loginSchool = async (req, res) => {
@@ -123,7 +124,7 @@ const loginSchool = async (req, res) => {
 
     // --- Check Password ---
     if (!school.password) {
-      console.error('School found but password is null or empty:', school.email);
+      console.error('School found but password is null or empty:', maskEmail(school.email));
       return res.status(500).json({
         success: false,
         message: 'School account is not properly configured. Please contact administrator.',
