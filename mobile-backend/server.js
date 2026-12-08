@@ -17,6 +17,8 @@ app.set("trust proxy", 1);
 
 // Middlewares
 app.use(cors());
+// QA-025: res.errorStatus(code): real status codes for app 1.0.7+ (header X-Api-Errors: http), HTTP 200 for older apps
+app.use(require("./utils/appErrorStatus").appErrorStatus);
 app.use(express.json());
 
 // Serve static files from 'uploads' directory with fallback support

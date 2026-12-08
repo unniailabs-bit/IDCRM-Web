@@ -29,7 +29,7 @@ exports.getFeeDetails = async (req, res) => {
         );
 
         if (!feePlans.length) {
-            return res.status(200).json({
+            return res.status(res.errorStatus(404)).json({
                 success: false,
                 message: "No fee plan found for your class. Contact school admin."
             });
@@ -59,6 +59,6 @@ exports.getFeeDetails = async (req, res) => {
 
     } catch (error) {
         console.error("Get Student Fee Matches Error:", error);
-        return res.status(200).json({ success: false, message: "Unable to load fee details. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load fee details. Please try again." });
     }
 };

@@ -21,7 +21,7 @@ exports.getStudentsWithMessages = async (req, res) => {
         const teacher = req.teacher;
 
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         const students = await sequelize.query(
@@ -90,7 +90,7 @@ exports.getStudentsWithMessages = async (req, res) => {
 
     } catch (error) {
         console.error("Get Students with Messages Error:", error);
-        return res.status(200).json({ success: false, message: "Unable to load student messages. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load student messages. Please try again." });
     }
 };
 
@@ -103,11 +103,11 @@ exports.getChatHistory = async (req, res) => {
         const { student_id } = req.params;
 
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         if (!(await studentInTeacherSchool(student_id, teacher))) {
-            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+            return res.status(res.errorStatus(404)).json({ success: false, message: "Student not found. They may have been removed." });
         }
 
         // Mark unread messages from this student as read
@@ -147,7 +147,7 @@ exports.getChatHistory = async (req, res) => {
 
     } catch (error) {
         console.error("Get Chat History Error:", error);
-        return res.status(200).json({ success: false, message: "Unable to load chat history. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load chat history. Please try again." });
     }
 };
 
@@ -160,18 +160,18 @@ exports.replyToStudent = async (req, res) => {
         const { student_id, message } = req.body;
 
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         if (!student_id || !message) {
-            return res.status(200).json({ success: false, message: "Please select a student and type a message." });
+            return res.status(res.errorStatus(400)).json({ success: false, message: "Please select a student and type a message." });
         }
 
         // Capture student details to keep message metadata consistent
         const student = await studentInTeacherSchool(student_id, teacher); // QA-060
 
         if (!student) {
-            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+            return res.status(res.errorStatus(404)).json({ success: false, message: "Student not found. They may have been removed." });
         }
 
         await sequelize.query(
@@ -230,7 +230,7 @@ exports.replyToStudent = async (req, res) => {
 
     } catch (error) {
         console.error("Reply to Student Error:", error);
-        return res.status(200).json({ success: false, message: "Could not send message. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Could not send message. Please try again." });
     }
 };
 
@@ -242,7 +242,7 @@ exports.getSentMessages = async (req, res) => {
     try {
         const teacher = req.teacher;
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         const sentMessages = await sequelize.query(
@@ -266,7 +266,7 @@ exports.getSentMessages = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Sent Messages Error:", error);
-        return res.status(200).json({ success: false, message: "Unable to load sent messages. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load sent messages. Please try again." });
     }
 };
 
@@ -279,19 +279,19 @@ exports.toggleMessaging = async (req, res) => {
         const { student_id, enabled } = req.body;
 
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         if (typeof enabled !== "boolean") {
-            return res.status(200).json({ success: false, message: "Invalid request to toggle messaging." });
+            return res.status(res.errorStatus(400)).json({ success: false, message: "Invalid request to toggle messaging." });
         }
 
         if (!student_id) {
-            return res.status(200).json({ success: false, message: "Please select a student." });
+            return res.status(res.errorStatus(400)).json({ success: false, message: "Please select a student." });
         }
 
         if (!(await studentInTeacherSchool(student_id, teacher))) { // QA-060
-            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+            return res.status(res.errorStatus(404)).json({ success: false, message: "Student not found. They may have been removed." });
         }
 
         await sequelize.query(
@@ -309,7 +309,7 @@ exports.toggleMessaging = async (req, res) => {
         });
     } catch (error) {
         console.error("Toggle Messaging Error:", error);
-        return res.status(200).json({ success: false, message: "Could not update messaging status. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Could not update messaging status. Please try again." });
     }
 };
 
@@ -322,16 +322,16 @@ exports.getMessagingStatus = async (req, res) => {
         const { student_id } = req.query;
 
         if (!teacher || !teacher.id) {
-            return res.status(200).json({ success: false, message: "Unauthorized" });
+            return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         if (!student_id) {
-            return res.status(200).json({ success: false, message: "Please select a student." });
+            return res.status(res.errorStatus(400)).json({ success: false, message: "Please select a student." });
         }
 
         const result = await studentInTeacherSchool(student_id, teacher); // QA-060
         if (!result) {
-            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+            return res.status(res.errorStatus(404)).json({ success: false, message: "Student not found. They may have been removed." });
         }
 
         return res.json({
@@ -340,6 +340,6 @@ exports.getMessagingStatus = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Messaging Status Error:", error);
-        return res.status(200).json({ success: false, message: "Unable to check messaging status. Please try again." });
+        return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to check messaging status. Please try again." });
     }
 };

@@ -97,7 +97,7 @@ exports.getStudentEvents = async (req, res) => {
 
   } catch (error) {
     console.error("Get Student Events Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Internal Server Error"
     });

@@ -58,7 +58,7 @@ exports.getMyDigitalId = async (req, res) => {
         });
 
         if (!students || students.length === 0) {
-            return res.status(200).json({
+            return res.status(res.errorStatus(404)).json({
                 success: false,
                 message: "Student not found or not yet approved."
             });
@@ -99,7 +99,7 @@ exports.getMyDigitalId = async (req, res) => {
 
     } catch (error) {
         console.error("Error fetching student:", error);
-        return res.status(200).json({
+        return res.status(res.errorStatus(500)).json({
             success: false,
             message: "Could not generate QR code. Please try again."
         });
@@ -115,7 +115,7 @@ exports.getStudentByQr = async (req, res) => {
         const { form_token } = req.params;
 
         if (!form_token) {
-            return res.status(200).json({
+            return res.status(res.errorStatus(400)).json({
                 success: false,
                 message: "QR form token is missing."
             });
@@ -140,7 +140,7 @@ exports.getStudentByQr = async (req, res) => {
         );
 
         if (!students || students.length === 0) {
-            return res.status(200).json({
+            return res.status(res.errorStatus(404)).json({
                 success: false,
                 message: "Student not found or not yet approved."
             });
@@ -204,7 +204,7 @@ exports.getStudentByQr = async (req, res) => {
 
     } catch (error) {
         console.error("Error fetching student by QR:", error);
-        return res.status(200).json({
+        return res.status(res.errorStatus(500)).json({
             success: false,
             message: "Could not load QR details. Please try again."
         });

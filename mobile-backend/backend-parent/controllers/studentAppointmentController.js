@@ -9,7 +9,7 @@ exports.getAppointments = async (req, res) => {
     const school_id = req.parent.school_id;
 
     if (!school_id) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(401)).json({
         success: false,
         message: "Session expired. Please re-login.",
       });
@@ -32,7 +32,7 @@ exports.getAppointments = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Appointments Error:", error);
-    res.status(200).json({
+    res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load appointments. Please try again.",
     });

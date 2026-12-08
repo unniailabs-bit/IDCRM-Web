@@ -36,7 +36,7 @@ exports.getStudentSchoolTimetable = async (req, res) => {
 
     } catch (error) {
         console.error("Student Get School Timetable Error:", error);
-        res.status(200).json({
+        res.status(res.errorStatus(500)).json({
             success: false,
             message: "Server error"
         });

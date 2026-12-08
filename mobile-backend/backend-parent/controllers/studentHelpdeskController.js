@@ -18,7 +18,7 @@ exports.raiseTicket = async (req, res) => {
     const { category, subject, description } = req.body;
 
     if (!category || !subject || !description) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please fill in all required helpdesk fields., subject and description are required"
       });
@@ -56,7 +56,7 @@ exports.raiseTicket = async (req, res) => {
 
   } catch (error) {
     console.error("Raise Ticket Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Could not raise ticket. Please try again."
     });
@@ -107,7 +107,7 @@ exports.getMyTickets = async (req, res) => {
 
   } catch (error) {
     console.error("Get My Tickets Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load your tickets. Please try again."
     });

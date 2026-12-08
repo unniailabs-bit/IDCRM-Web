@@ -50,7 +50,7 @@ exports.parentLogin = async (req, res) => {
     );
 
     if (students.length === 0) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(401)).json({
         success: false,
         message: "Parent not found or invalid password",
       });
@@ -94,7 +94,7 @@ exports.parentLogin = async (req, res) => {
     });
   } catch (error) {
     console.error("Parent Login Error:", error);
-    return res.status(200).json({ success: false, message: "Login failed. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Login failed. Please try again." });
   }
 };
 
@@ -173,7 +173,7 @@ exports.updateParentProfile = async (req, res) => {
     });
   } catch (error) {
     console.error("Update Parent Profile Error:", error);
-    return res.status(200).json({ success: false, message: "Could not update profile. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Could not update profile. Please try again." });
   }
 };
 
@@ -206,7 +206,7 @@ exports.getLinkedStudents = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Linked Students Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load linked students. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load linked students. Please try again." });
   }
 };
 
@@ -217,7 +217,7 @@ exports.switchStudent = async (req, res) => {
     const studentId = Number(student_id);
 
     if (!studentId) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please select a student to switch.",
       });
@@ -237,13 +237,13 @@ exports.switchStudent = async (req, res) => {
     if (parentAccountId) {
       const linked = await studentLinkedToParent(parentAccountId, studentId);
       if (!linked) {
-        return res.status(200).json({
+        return res.status(res.errorStatus(403)).json({
           success: false,
           message: "This student is not linked to your account.",
         });
       }
     } else if (Number(req.parent.id) !== studentId) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(401)).json({
         success: false,
         message: "Student switch is not available. Please re-login.",
       });
@@ -251,7 +251,7 @@ exports.switchStudent = async (req, res) => {
 
     const student = await getStudentById(studentId);
     if (!student) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(404)).json({
         success: false,
         message: "Student not found. Please contact school admin.",
       });
@@ -267,7 +267,7 @@ exports.switchStudent = async (req, res) => {
     });
   } catch (error) {
     console.error("Switch Student Error:", error);
-    return res.status(200).json({ success: false, message: "Could not switch student. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Could not switch student. Please try again." });
   }
 };
 
@@ -362,7 +362,7 @@ exports.getParentDashboard = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Parent Dashboard Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load dashboard. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load dashboard. Please try again." });
   }
 };
 
@@ -376,7 +376,7 @@ exports.debugLogin = async (req, res) => {
     const phone = req.query.phone;
     const normalizedPhone = normalizePhone(phone);
     if (!normalizedPhone) {
-      return res.status(200).json({ success: false, message: "Phone number is required. (10 digits)" });
+      return res.status(res.errorStatus(400)).json({ success: false, message: "Phone number is required. (10 digits)" });
     }
 
     const { QueryTypes } = require("sequelize");
@@ -453,7 +453,7 @@ exports.debugLogin = async (req, res) => {
     });
   } catch (error) {
     console.error("Debug Login Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load account details. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load account details. Please try again." });
   }
 };
 
@@ -469,7 +469,7 @@ exports.adminResetPassword = async (req, res) => {
 
     const adminSecret = process.env.ADMIN_SECRET;
     if (!adminSecret || !adminSecret.trim()) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(503)).json({
         success: false,
         message: "Service not available. Please contact support.",
       });
@@ -477,12 +477,12 @@ exports.adminResetPassword = async (req, res) => {
 
     const providedKey = req.headers["x-admin-key"] || admin_key;
     if (!providedKey || providedKey !== adminSecret) {
-      return res.status(200).json({ success: false, message: "Invalid admin key provided." });
+      return res.status(res.errorStatus(403)).json({ success: false, message: "Invalid admin key provided." });
     }
 
     const normalizedPhone = normalizePhone(phone);
     if (!normalizedPhone || !new_password) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Phone and new password are required.",
       });
@@ -537,6 +537,6 @@ exports.adminResetPassword = async (req, res) => {
     });
   } catch (error) {
     console.error("Admin Reset Password Error:", error);
-    return res.status(200).json({ success: false, message: "An error occurred. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "An error occurred. Please try again." });
   }
 };

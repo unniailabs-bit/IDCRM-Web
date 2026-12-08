@@ -74,7 +74,7 @@ exports.getTeachersForStudent = async (req, res) => {
 
   } catch (error) {
     console.error("Get Teachers Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load teachers. Please try again."
     });
@@ -95,7 +95,7 @@ exports.getChatHistory = async (req, res) => {
     }
 
     if (!teacher_id) {
-      return res.status(200).json({ success: false, message: "Please select a teacher to view the chat." });
+      return res.status(res.errorStatus(400)).json({ success: false, message: "Please select a teacher to view the chat." });
     }
 
     // Mark unread messages from this teacher as read
@@ -150,7 +150,7 @@ exports.getChatHistory = async (req, res) => {
 
   } catch (error) {
     console.error("Get Chat History Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load chat history. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load chat history. Please try again." });
   }
 };
 
@@ -182,7 +182,7 @@ exports.getReceivedMessages = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Received Messages Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load received messages. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load received messages. Please try again." });
   }
 };
 
@@ -202,7 +202,7 @@ exports.sendMessageToTeacher = async (req, res) => {
     }
 
     if (!teacher_id || !message) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please select a teacher and type a message."
       });
@@ -214,7 +214,7 @@ exports.sendMessageToTeacher = async (req, res) => {
     );
 
     if (!teacher) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(404)).json({
         success: false,
         message: "Teacher not found. They may have been removed."
       });
@@ -226,7 +226,7 @@ exports.sendMessageToTeacher = async (req, res) => {
     );
 
     if (studentStatus && studentStatus.messaging_enabled === false) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(403)).json({
         success: false,
         message: "Messaging has been disabled by your teacher."
       });
@@ -293,7 +293,7 @@ exports.sendMessageToTeacher = async (req, res) => {
 
   } catch (error) {
     console.error("Send Message Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Could not send message. Please try again."
     });

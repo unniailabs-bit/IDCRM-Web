@@ -25,7 +25,7 @@ exports.getStudentMaterials = async (req, res) => {
 
     // Validate material_type if provided
     if (material_type && !MATERIAL_TYPES.includes(material_type)) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Invalid material type selected."
       });
@@ -81,7 +81,7 @@ exports.getStudentMaterials = async (req, res) => {
 
   } catch (error) {
     console.error("Get Student Materials Error:", error);
-    res.status(200).json({
+    res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load materials. Please try again."
     });
@@ -123,7 +123,7 @@ exports.getStudentSubjects = async (req, res) => {
 
   } catch (error) {
     console.error("Get Student Subjects Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load material details. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load material details. Please try again." });
   }
 };
 

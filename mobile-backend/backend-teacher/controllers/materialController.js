@@ -22,7 +22,7 @@ exports.uploadMaterials = async (req, res) => {
     const { class_id, division_id, material_type, title, subject_id } = req.body;
 
     if (!class_id || !division_id || !material_type || !title || !subject_id) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please select a class, division, and subject before uploading. (class_id, division_id, material_type, title, subject_id)"
       });
@@ -32,7 +32,7 @@ exports.uploadMaterials = async (req, res) => {
     const normalizedType = material_type ? material_type.toString().trim().toLowerCase() : "";
     const allowedTypes = ["chapter", "notes", "video"];
     if (!allowedTypes.includes(normalizedType)) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Invalid material type selected. selected.. Must be 'chapter', 'notes', or 'video'."
       });
@@ -40,7 +40,7 @@ exports.uploadMaterials = async (req, res) => {
 
     //  Material type validation
     if (!Object.values(MATERIAL_TYPES).includes(material_type)) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Invalid material type selected."
       });
@@ -48,7 +48,7 @@ exports.uploadMaterials = async (req, res) => {
 
     //  Files check
     if (!req.files || req.files.length === 0) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please select at least one file to upload."
       });
@@ -60,7 +60,7 @@ exports.uploadMaterials = async (req, res) => {
     for (const file of req.files) {
       const ext = file.originalname.split(".").pop().toLowerCase();
       if (!allowedExtensions.includes(ext)) {
-        return res.status(200).json({
+        return res.status(res.errorStatus(400)).json({
           success: false,
           message: `Only ${allowedExtensions.join(", ")} files allowed for ${material_type}`
         });
@@ -112,7 +112,7 @@ exports.uploadMaterials = async (req, res) => {
 
   } catch (error) {
     console.error("Upload Materials Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Upload failed. Please try again."
     });
@@ -128,7 +128,7 @@ exports.getMaterials = async (req, res) => {
 
     // 1️⃣ Auth check
     if (!teacher || !teacher.id) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(401)).json({
         success: false,
         message: "Unauthorized"
       });
@@ -139,7 +139,7 @@ exports.getMaterials = async (req, res) => {
       material_type &&
       !Object.values(MATERIAL_TYPES).includes(material_type)
     ) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Invalid filter selected. Please choose a valid material type."
       });
@@ -201,7 +201,7 @@ exports.getMaterials = async (req, res) => {
 
   } catch (error) {
     console.error("Get Materials Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load materials. Please try again."
     });
@@ -217,11 +217,11 @@ exports.getTeacherSubjects = async (req, res) => {
     const { class_id, division_id } = req.query;
 
     if (!teacher || !teacher.id) {
-      return res.status(200).json({ success: false, message: "Unauthorized" });
+      return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
     }
 
     if (!class_id || !division_id) {
-      return res.status(200).json({ success: false, message: "class_id and division_id are required" });
+      return res.status(res.errorStatus(400)).json({ success: false, message: "class_id and division_id are required" });
     }
 
     const subjects = await sequelize.query(
@@ -250,7 +250,7 @@ exports.getTeacherSubjects = async (req, res) => {
 
   } catch (error) {
     console.error("Get Teacher Subjects Error:", error);
-    return res.status(200).json({ success: false, message: "Unable to load subjects. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load subjects. Please try again." });
   }
 };
 
@@ -263,11 +263,11 @@ exports.updateMaterial = async (req, res) => {
     const { id, title, material_type, subject_id } = req.body;
 
     if (!teacher || !teacher.id) {
-      return res.status(200).json({ success: false, message: "Unauthorized" });
+      return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
     }
 
     if (!id) {
-      return res.status(200).json({ success: false, message: "id is required" });
+      return res.status(res.errorStatus(400)).json({ success: false, message: "id is required" });
     }
 
     // Build dynamic update query
@@ -288,7 +288,7 @@ exports.updateMaterial = async (req, res) => {
     }
 
     if (updateFields.length === 0) {
-      return res.status(200).json({ success: false, message: "No fields to update" });
+      return res.status(res.errorStatus(400)).json({ success: false, message: "No fields to update" });
     }
 
     const query = `
@@ -304,14 +304,14 @@ exports.updateMaterial = async (req, res) => {
     });
 
     if (!result || result.length === 0) {
-      return res.status(200).json({ success: false, message: "Material not found or unauthorized" });
+      return res.status(res.errorStatus(404)).json({ success: false, message: "Material not found or unauthorized" });
     }
 
     return res.json({ success: true, message: "Material updated successfully", material: result[0] });
 
   } catch (error) {
     console.error("Update Material Error:", error);
-    return res.status(200).json({ success: false, message: "Could not update material. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Could not update material. Please try again." });
   }
 };
 
@@ -324,7 +324,7 @@ exports.deleteMaterial = async (req, res) => {
     const { id } = req.params;
 
     if (!teacher || !teacher.id) {
-      return res.status(200).json({ success: false, message: "Unauthorized" });
+      return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
     }
 
     // Optional: Delete files from disk here if needed
@@ -341,6 +341,6 @@ exports.deleteMaterial = async (req, res) => {
 
   } catch (error) {
     console.error("Delete Material Error:", error);
-    return res.status(200).json({ success: false, message: "Could not delete material. Please try again." });
+    return res.status(res.errorStatus(500)).json({ success: false, message: "Could not delete material. Please try again." });
   }
 };

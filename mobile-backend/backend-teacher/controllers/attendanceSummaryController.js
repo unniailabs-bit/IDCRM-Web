@@ -240,7 +240,7 @@ exports.getAttendanceSummary = async (req, res) => {
 
   } catch (error) {
     console.error("Attendance Summary Error:", error);
-    res.status(200).json({
+    res.status(res.errorStatus(500)).json({
       success: false,
       message: "Failed to fetch attendance summary"
     });

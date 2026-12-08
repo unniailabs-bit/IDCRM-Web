@@ -47,7 +47,7 @@ exports.getSchoolCalendar = async (req, res) => {
 
     } catch (err) {
         console.error("Get Parent School Calendar Error:", err);
-        res.status(200).json({
+        res.status(res.errorStatus(500)).json({
             success: false,
             message: "Server error"
         });

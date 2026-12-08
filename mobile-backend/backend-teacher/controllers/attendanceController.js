@@ -93,7 +93,7 @@ exports.getStudentsForAttendance = async (req, res) => {
 
   } catch (error) {
     console.error("Get Students For Attendance Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load students. Please try again."
     });
@@ -112,7 +112,7 @@ exports.markAttendance = async (req, res) => {
     const { date, attendance } = req.body;
 
     if (!date || !DATE_RE.test(date) || !Array.isArray(attendance) || attendance.length === 0) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Attendance data is missing or invalid."
       });
@@ -142,7 +142,7 @@ exports.markAttendance = async (req, res) => {
     // Check if entry exists AND attendance is NOT required
     // using !is_attendance_required handles false, 0, null
     if (calendarEntry && !calendarEntry.is_attendance_required) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         isHoliday: true,
         type: calendarEntry.type,
@@ -170,7 +170,7 @@ exports.markAttendance = async (req, res) => {
     );
 
     if (!students.length) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(404)).json({
         success: false,
         message: "No students found for your class. Please check your class assignment."
       });
@@ -191,7 +191,7 @@ exports.markAttendance = async (req, res) => {
           return { student_id: a.student_id, class_id: s.class_id, division_id: s.division_id, school_id: s.school_id || teacher.school_id, status: a.status };
         });
       if (!items.length) {
-        return res.status(200).json({ success: false, message: "No valid edit requests to submit." });
+        return res.status(res.errorStatus(400)).json({ success: false, message: "No valid edit requests to submit." });
       }
       return res.json(await submitEditRequests(teacher.id, date, items));
     }
@@ -214,7 +214,7 @@ exports.markAttendance = async (req, res) => {
     });
 
     if (!insertData.length) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "No attendance records to submit."
       });
@@ -283,7 +283,7 @@ exports.markAttendance = async (req, res) => {
 
   } catch (error) {
     console.error("Mark Attendance Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Could not save attendance. Please try again."
     });
@@ -306,7 +306,7 @@ exports.updateAttendance = async (req, res) => {
     const { student_id, date, status } = req.body;
 
     if (!student_id || !date || !DATE_RE.test(date) || !["present", "absent"].includes(status)) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Student ID, date, or status is missing."
       });
@@ -334,7 +334,7 @@ exports.updateAttendance = async (req, res) => {
     console.log("[UpdateAttendance] Calendar Entry:", calendarEntry);
 
     if (calendarEntry && !calendarEntry.is_attendance_required) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         isHoliday: true,
         type: calendarEntry.type,
@@ -360,7 +360,7 @@ exports.updateAttendance = async (req, res) => {
     );
 
     if (!student.length) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(403)).json({
         success: false,
         message: "This student does not belong to your class."
       });
@@ -428,7 +428,7 @@ exports.updateAttendance = async (req, res) => {
 
   } catch (error) {
     console.error("Update Attendance Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Could not update attendance. Please try again."
     });
@@ -448,7 +448,7 @@ exports.getAttendanceStatus = async (req, res) => {
     const { date } = req.query;
 
     if (!date) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please provide a date to fetch attendance."
       });
@@ -498,7 +498,7 @@ exports.getAttendanceStatus = async (req, res) => {
 
   } catch (error) {
     console.error("Get Attendance Status Error:", error);
-    return res.status(200).json({
+    return res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load attendance status. Please try again."
     });

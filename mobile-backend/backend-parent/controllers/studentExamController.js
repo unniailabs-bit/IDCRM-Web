@@ -34,7 +34,7 @@ exports.getStudentExams = async (req, res) => {
 
   } catch (error) {
     console.error("Student Get Exams Error:", error);
-    res.status(200).json({
+    res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load exams. Please try again."
     });
@@ -65,7 +65,7 @@ exports.getStudentExamById = async (req, res) => {
     );
 
     if (exam.length === 0) {
-      return res.status(200).json({
+      return res.status(res.errorStatus(404)).json({
         success: false,
         message: "Exam not found. It may have been removed."
       });
@@ -78,7 +78,7 @@ exports.getStudentExamById = async (req, res) => {
 
   } catch (error) {
     console.error("Student Get Exam By ID Error:", error);
-    res.status(200).json({
+    res.status(res.errorStatus(500)).json({
       success: false,
       message: "Unable to load exam details. Please try again."
     });
