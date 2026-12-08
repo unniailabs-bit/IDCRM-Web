@@ -692,9 +692,11 @@ const updateSchoolByTrust = async (req, res) => {
     if (!school_id) { await t.rollback(); return res.status(400).json({ success: false, message: 'School ID is required' }); }
 
     // Verify school belongs to trust
+    // NEW-10: run inside the open transaction; a query outside it needs a 2nd pool connection and
+    // ~50 simultaneous requests could each hold one and wait for another (pool exhausted -> 500s)
     const schoolCheck = await sequelize.query(
       `SELECT id FROM schools WHERE id = :school_id AND trust_id = :trust_id`,
-      { replacements: { school_id, trust_id: trustId }, type: QueryTypes.SELECT }
+      { replacements: { school_id, trust_id: trustId }, type: QueryTypes.SELECT, transaction: t }
     );
 
     if (!schoolCheck.length) {
