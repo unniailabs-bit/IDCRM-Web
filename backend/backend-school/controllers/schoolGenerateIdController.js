@@ -28,6 +28,28 @@ exports.generateStudentId = async (req, res) => {
       });
     }
 
+    // QA-059: whole numbers only, each id once (a repeated id used to be charged twice)
+    if (!idsToProcess.every((v) => /^\d+$/.test(String(v).trim()))) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: "❌ student_form_ids must be whole numbers" });
+    }
+    idsToProcess = [...new Set(idsToProcess.map((v) => Number(v)))];
+
+    // QA-059: every student must belong to this school; otherwise nothing is generated and nothing is charged
+    const ownStudents = await sequelize.query(
+      `SELECT id FROM student_forms WHERE id IN (:ids) AND school_id = :school_id`,
+      { replacements: { ids: idsToProcess, school_id }, type: QueryTypes.SELECT, transaction }
+    );
+    const ownIds = new Set(ownStudents.map((r) => Number(r.id)));
+    const notOwn = idsToProcess.filter((id) => !ownIds.has(id));
+    if (notOwn.length) {
+      await transaction.rollback();
+      return res.status(403).json({
+        success: false,
+        message: `❌ These students are not in your school: ${notOwn.join(", ")}. No IDs generated, no credits deducted.`
+      });
+    }
+
     // 0️⃣ Check which IDs are already generated
     // We fetch all records matching the requested IDs
     const existingRecords = await sequelize.query(
@@ -40,7 +62,7 @@ exports.generateStudentId = async (req, res) => {
     );
 
     const existingMap = new Map();
-    existingRecords.forEach(r => existingMap.set(r.student_form_id, r.generated_id));
+    existingRecords.forEach(r => existingMap.set(Number(r.student_form_id), r.generated_id)); // QA-059: compare numbers with numbers
 
     const newIdsToGenerate = [];
     const alreadyGenerated = [];
@@ -108,11 +130,15 @@ exports.generateStudentId = async (req, res) => {
     }
 
     //  Generate unique IDs & Prepare Inserts
+    // QA-059: values are passed as parameters, never pasted into the SQL text
     const generatedData = [];
-    const recordsToInsert = newIdsToGenerate.map(id => {
+    const insertValues = { school_id };
+    const recordsToInsert = newIdsToGenerate.map((id, i) => {
       const generated_id = crypto.randomBytes(6).toString("hex").toUpperCase();
       generatedData.push({ student_form_id: id, generated_id });
-      return `(${id}, ${school_id}, '${generated_id}', 1, NOW())`;
+      insertValues[`sid_${i}`] = id;
+      insertValues[`gid_${i}`] = generated_id;
+      return `(:sid_${i}, :school_id, :gid_${i}, 1, NOW())`;
     });
 
     // Batch Insert into student_generated_ids
@@ -123,6 +149,7 @@ exports.generateStudentId = async (req, res) => {
       VALUES ${recordsToInsert.join(', ')}
       `,
       {
+        replacements: insertValues,
         type: QueryTypes.INSERT,
         transaction
       }
