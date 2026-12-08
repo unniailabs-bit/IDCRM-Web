@@ -13,6 +13,7 @@ const {
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { allowExtensions, withUploadErrors, VIDEOS, PDF, OFFICE, ZIP } = require("../../middleware/uploadTypes");
 
 // --------------------
 // Upload Directory
@@ -36,12 +37,13 @@ const storage = multer.diskStorage({
 });
 
 
-const upload = multer({
+const upload = withUploadErrors(multer({
   storage,
+  fileFilter: allowExtensions([...PDF, ...OFFICE, ...VIDEOS, ...ZIP]), // QA-058
   limits: {
     fileSize: 100 * 1024 * 1024 // 100MB (videos ke liye)
   }
-}).array("files", 10); 
+}).array("files", 10));
 
 
 router.post("/material",teacherAuth,upload,uploadMaterials);

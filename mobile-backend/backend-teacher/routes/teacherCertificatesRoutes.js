@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const teacherAuth = require("../middleware/authmiddleware");
 const upload = require("../middleware/uploadCertificates"); // Multer for certificate upload
+const { withUploadErrors } = require("../../middleware/uploadTypes");
 
 const {
   addCertificate,
@@ -11,7 +12,7 @@ const {
 } = require("../controllers/teacherCertificatesController");
 
 // POST → Add certificate (single image)
-router.post("/teacher-certificates", teacherAuth, upload.single("certificate_image"), addCertificate);
+router.post("/teacher-certificates", teacherAuth, withUploadErrors(upload.single("certificate_image")), addCertificate);
 
 // GET → Get all certificates for teacher
 router.get("/teacher-certificates", teacherAuth, getCertificates);

@@ -3,12 +3,13 @@ const router = express.Router();
 const parentAuth = require("../middleware/parentAuth");
 const helpdeskController = require("../controllers/studentHelpdeskController");
 const upload = require("../middleware/helpdeskUpload");
+const { withUploadErrors } = require("../../middleware/uploadTypes");
 
 // Student → Raise Ticket
 router.post(
   "/raise-ticket",
   parentAuth ,
-  upload.single("attachment"),
+  withUploadErrors(upload.single("attachment")), // QA-058
   helpdeskController.raiseTicket
 );
 

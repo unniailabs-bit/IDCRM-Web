@@ -104,23 +104,12 @@ app.use(
 // Place AFTER CORS so uploaded images also get CORS headers
 const path = require('path');
 const fs = require('fs');
-app.use('/uploads', (req, res, next) => {
-  let filePath = req.path.startsWith('/') ? req.path.substring(1) : req.path;
-
-  // Try main uploads folder
-  const mainPath = path.join(__dirname, 'uploads', filePath);
-  if (fs.existsSync(mainPath) && fs.statSync(mainPath).isFile()) {
-    return res.sendFile(mainPath);
-  }
-
-  // Fallback to mobile-backend uploads folder
-  const mobilePath = path.join(__dirname, '..', 'mobile-backend', 'uploads', filePath);
-  if (fs.existsSync(mobilePath) && fs.statSync(mobilePath).isFile()) {
-    return res.sendFile(mobilePath);
-  }
-
-  res.status(404).json({ success: false, message: 'File not found' });
-});
+// QA-058: only files inside these folders; nosniff + CSP; non-media files download
+const { serveUpload } = require('./utils/serveUpload');
+app.use('/uploads', serveUpload([
+  path.join(__dirname, 'uploads'),
+  path.join(__dirname, '..', 'mobile-backend', 'uploads'), // fallback: mobile-backend uploads folder
+]));
 
 // ------------------- Swagger Documentation -------------------
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {

@@ -3,6 +3,7 @@ const router = express.Router();
 const teacherAuth = require('../middleware/authmiddleware'); // your auth middleware
 const multer = require('multer');
 const path = require('path');
+const { allowExtensions, withUploadErrors, IMAGES } = require('../../middleware/uploadTypes');
 const {
   addAward,
   getAwards,
@@ -20,10 +21,10 @@ const storage = multer.diskStorage({
     cb(null, uniqueSuffix + path.extname(file.originalname));
   }
 });
-const upload = multer({ storage });
+const upload = multer({ storage, fileFilter: allowExtensions(IMAGES) }); // QA-058
 
 // ===== Routes =====
-router.post('/award', teacherAuth, upload.single('award_image'), addAward);
+router.post('/award', teacherAuth, withUploadErrors(upload.single('award_image')), addAward);
 router.get('/award', teacherAuth, getAwards);
 router.get('/award/:id', teacherAuth, getAwardById);
 router.delete('/award/:id', teacherAuth, deleteAward);

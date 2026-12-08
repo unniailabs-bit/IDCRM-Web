@@ -18,34 +18,14 @@ app.use(cors());
 app.use(express.json());
 
 // Serve static files from 'uploads' directory with fallback support
-app.use("/uploads", (req, res, next) => {
-  // Remove leading slash from path if present
-  let filePath = req.path.startsWith('/') ? req.path.substring(1) : req.path;
-
-  // Try main uploads directory first
-  const mainPath = path.join(__dirname, "uploads", filePath);
-  if (fs.existsSync(mainPath) && fs.statSync(mainPath).isFile()) {
-    return res.sendFile(mainPath);
-  }
-
-  // Fallback to backend-teacher/uploads
-  const fallbackPath = path.join(__dirname, "backend-teacher/uploads", filePath);
-  if (fs.existsSync(fallbackPath) && fs.statSync(fallbackPath).isFile()) {
-    return res.sendFile(fallbackPath);
-  }
-
-  // Fallback to Web Backend (IDCRM Credit) uploads folder (so App can read web's images)
-  // Define this path in your .env file on the live server. Default is the local relative path.
-  const idcrmUploadsFolder = process.env.IDCRM_UPLOADS_PATH || path.join(__dirname, "../backend/uploads");
-  const idcrmPath = path.join(idcrmUploadsFolder, filePath);
-
-  if (fs.existsSync(idcrmPath) && fs.statSync(idcrmPath).isFile()) {
-    return res.sendFile(idcrmPath);
-  }
-
-  // File not found
-  res.status(404).json({ success: false, message: "File not found" });
-});
+// QA-058: only files inside these folders; nosniff + CSP; non-media files download
+const { serveUpload } = require("./utils/serveUpload");
+app.use("/uploads", serveUpload([
+  path.join(__dirname, "uploads"),
+  path.join(__dirname, "backend-teacher/uploads"), // fallback: backend-teacher/uploads
+  // Web Backend (IDCRM Credit) uploads folder, so the app can read the website's images (IDCRM_UPLOADS_PATH on the live server)
+  process.env.IDCRM_UPLOADS_PATH || path.join(__dirname, "../backend/uploads"),
+]));
 
 // 👉 Direct auth route import
 

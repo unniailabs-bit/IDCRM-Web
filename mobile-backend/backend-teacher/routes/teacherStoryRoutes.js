@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const multer = require("multer");
 const path = require("path");
+const { allowExtensions, withUploadErrors, IMAGES, VIDEOS } = require("../../middleware/uploadTypes");
 
 const fs = require("fs");
 
@@ -24,10 +25,10 @@ const storage = multer.diskStorage({
         cb(null, `story_${Date.now()}${ext}`);
     }
 });
-const upload = multer({ storage });
+const upload = multer({ storage, fileFilter: allowExtensions([...IMAGES, ...VIDEOS]) }); // QA-058
 
 // POST upload story (text, image, video)
-router.post("/story/upload", teacherAuth, upload.single("file"), (req, res, next) => {
+router.post("/story/upload", teacherAuth, withUploadErrors(upload.single("file")), (req, res, next) => {
     // Convert class_id and division_id to integer
     if (req.body.class_id) req.body.class_id = parseInt(req.body.class_id);
     if (req.body.division_id) req.body.division_id = parseInt(req.body.division_id);

@@ -1,6 +1,7 @@
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { allowExtensions, IMAGES, PDF } = require("../../middleware/uploadTypes");
 
 // Make sure folder exists
 const dir = "uploads/certificates";
@@ -16,4 +17,4 @@ const storage = multer.diskStorage({
   },
 });
 
-module.exports = multer({ storage });
+module.exports = multer({ storage, fileFilter: allowExtensions([...IMAGES, ...PDF]) }); // QA-058
