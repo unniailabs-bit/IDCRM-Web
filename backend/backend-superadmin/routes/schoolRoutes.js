@@ -24,6 +24,11 @@ const {
 } = require('../controllers/schoolController');
 const { verifySuperAdmin } = require('../middleware/authMiddleware');
 
+// QA-015: this router is mounted at /api/school before the school-admin routers, so `/:id` used to catch every
+// single-word path such as /api/school/pending-ids or /api/school/status-list. School ids are numbers: anything
+// else leaves this router ('router') and reaches the routers mounted after it (or the JSON 404).
+router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('router')));
+
 // ---------------- Create a new School ----------------
 router.post('/create', verifySuperAdmin, createSchool);
 
