@@ -3,6 +3,7 @@ const router = express.Router();
 
 // Auth middleware (JWT verify)
 const { verifySchoolAdmin } = require("../middleware/authMiddleware");
+const ownSchoolParam = require("../middleware/ownSchoolParam"); // QA-060
 
 //Logo upload middleware
 const schoolLogoUpload = require("../middleware/schoolLogoUpload");
@@ -20,7 +21,8 @@ const {
 // =======================
 router.post(
   "/:school_id/logo",
-  verifySchoolAdmin,                 
+  verifySchoolAdmin,
+  ownSchoolParam,                 
   schoolLogoUpload.single("logo"),   
   createSchoolLogo                   
 );
@@ -29,12 +31,14 @@ router.post(
 router.get(
   "/:school_id/logo",
   verifySchoolAdmin,
+  ownSchoolParam,
   getSchoolLogo
 );
 
 router.patch(
   "/:school_id/logo",
   verifySchoolAdmin,
+  ownSchoolParam,
   schoolLogoUpload.single("logo"),
   updateSchoolLogo
 );
@@ -43,6 +47,7 @@ router.patch(
 router.delete(
   "/:school_id/logo",
   verifySchoolAdmin,
+  ownSchoolParam,
   deleteSchoolLogo
 );
 

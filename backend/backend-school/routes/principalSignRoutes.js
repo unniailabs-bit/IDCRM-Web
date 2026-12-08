@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { verifySchoolAdmin } = require("../middleware/authMiddleware");
+const ownSchoolParam = require("../middleware/ownSchoolParam"); // QA-060
 const principalSignUpload = require("../middleware/principalSignUpload");
 
 const {
@@ -14,6 +15,7 @@ const {
 router.post(
   "/:school_id/principal-sign",
   verifySchoolAdmin,
+  ownSchoolParam,
   principalSignUpload.single("principal_sign"),
   createPrincipalSign
 );
@@ -21,12 +23,14 @@ router.post(
 router.get(
   "/:school_id/principal-sign",
   verifySchoolAdmin,
+  ownSchoolParam,
   getPrincipalSign
 );
 
 router.patch(
   "/:school_id/principal-sign",
   verifySchoolAdmin,
+  ownSchoolParam,
   principalSignUpload.single("principal_sign"),
   updatePrincipalSign
 );
@@ -34,6 +38,7 @@ router.patch(
 router.delete(
   "/:school_id/principal-sign",
   verifySchoolAdmin,
+  ownSchoolParam,
   deletePrincipalSign
 );
 

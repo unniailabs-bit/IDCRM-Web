@@ -30,6 +30,7 @@ const {
   deleteDivision 
 } = require('../controllers/classController');
 const { verifySchoolAdmin } = require('../middleware/authMiddleware');
+const ownSchoolParam = require('../middleware/ownSchoolParam'); // QA-060
 
 // ---------------- Add Class ----------------
 router.post('/create', verifySchoolAdmin, addClass);
@@ -37,7 +38,7 @@ router.post('/create', verifySchoolAdmin, addClass);
 // ---------------- Add Division ----------------
 router.post('/division', verifySchoolAdmin, addDivision);
 
-router.get('/school/:school_id', verifySchoolAdmin, getClasses);
+router.get('/school/:school_id', verifySchoolAdmin, ownSchoolParam, getClasses);
 
 // ---------------- Get Divisions of a Class ----------------
 router.get('/class/:class_name/divisions', verifySchoolAdmin, getDivisions);

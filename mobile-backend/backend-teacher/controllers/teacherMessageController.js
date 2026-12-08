@@ -2,6 +2,16 @@
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
 
+// QA-060: a teacher may only act on students of their own school (from the token)
+async function studentInTeacherSchool(student_id, teacher) {
+    if (!/^\d+$/.test(String(student_id ?? "").trim())) return null;
+    const [student] = await sequelize.query(
+        `SELECT id, school_id, class_id, division_id, messaging_enabled FROM student_forms WHERE id = :student_id AND school_id = :school_id`,
+        { replacements: { student_id: Number(student_id), school_id: Number(teacher.school_id) }, type: QueryTypes.SELECT }
+    );
+    return student || null;
+}
+
 /**
  * GET STUDENTS WITH MESSAGES
  * Returns a list of students who have messaged the teacher
@@ -96,6 +106,10 @@ exports.getChatHistory = async (req, res) => {
             return res.status(200).json({ success: false, message: "Unauthorized" });
         }
 
+        if (!(await studentInTeacherSchool(student_id, teacher))) {
+            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+        }
+
         // Mark unread messages from this student as read
         await sequelize.query(
             `
@@ -154,10 +168,7 @@ exports.replyToStudent = async (req, res) => {
         }
 
         // Capture student details to keep message metadata consistent
-        const [student] = await sequelize.query(
-            `SELECT school_id, class_id, division_id FROM student_forms WHERE id = :student_id`,
-            { replacements: { student_id }, type: QueryTypes.SELECT }
-        );
+        const student = await studentInTeacherSchool(student_id, teacher); // QA-060
 
         if (!student) {
             return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
@@ -279,6 +290,10 @@ exports.toggleMessaging = async (req, res) => {
             return res.status(200).json({ success: false, message: "Please select a student." });
         }
 
+        if (!(await studentInTeacherSchool(student_id, teacher))) { // QA-060
+            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+        }
+
         await sequelize.query(
             `UPDATE student_forms SET messaging_enabled = :enabled WHERE id = :student_id`,
             {
@@ -314,13 +329,10 @@ exports.getMessagingStatus = async (req, res) => {
             return res.status(200).json({ success: false, message: "Please select a student." });
         }
 
-        const [result] = await sequelize.query(
-            `SELECT messaging_enabled FROM student_forms WHERE id = :student_id`,
-            {
-                replacements: { student_id },
-                type: QueryTypes.SELECT
-            }
-        );
+        const result = await studentInTeacherSchool(student_id, teacher); // QA-060
+        if (!result) {
+            return res.status(200).json({ success: false, message: "Student not found. They may have been removed." });
+        }
 
         return res.json({
             success: true,

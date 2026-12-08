@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { addTeacher, getTeachers, updateTeacher, deleteTeacher, importTeachersFromExcel, getTeacherClasses } = require('../controllers/teacherController');
 const { verifySchoolAdmin } = require('../middleware/authMiddleware');
+const ownSchoolParam = require('../middleware/ownSchoolParam'); // QA-060
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -45,7 +46,7 @@ router.post('/create', verifySchoolAdmin, addTeacher);
 router.post('/import-excel', verifySchoolAdmin, upload.single('file'), importTeachersFromExcel);
 
 // Get Teachers by School
-router.get('/school/:school_id', verifySchoolAdmin, getTeachers);
+router.get('/school/:school_id', verifySchoolAdmin, ownSchoolParam, getTeachers);
 
 // Update Teacher
 router.patch('/:teacher_id', verifySchoolAdmin, updateTeacher);
