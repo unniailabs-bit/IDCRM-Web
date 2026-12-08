@@ -1,190 +1,121 @@
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
 
-// ---------------- ADD CREDIT ----------------
-exports.addCredit = async (req, res) => {
+// QA-017: add / deduct / edit used to trust the request body: a missing or non-numeric `credit` became NaN
+// in the SQL (500), "add" accepted negative numbers, decimals were rounded by the INTEGER column but logged
+// as sent, and big numbers overflowed (500). Each change also read the balance, computed the new one in JS
+// and wrote it back with no lock, so a top-up during ID generation (which locks the trust row) could undo
+// that generation's deduction, and the balance and its history row were saved separately.
+// Now: `credit` must be a whole number (1+; 0+ for edit), the balance stays within 0..MAX_CREDIT, and every
+// change runs in one transaction that locks the trust row (same lock as ID generation).
+const MAX_CREDIT = 2147483647; // trusts.credit is INTEGER
+const MAX_REASON = 500;
+
+// A whole number given as a JSON number or a numeric string; null when it is anything else.
+function parseCredit(value, allowZero) {
+  const s = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  if (n > MAX_CREDIT || (!allowZero && n === 0)) return null;
+  return n;
+}
+
+const OPS = {
+  add: {
+    allowZero: false,
+    invalid: "❌ Credit must be a whole number greater than 0.",
+    newBalance: (old, n) => old + n,
+    ok: "✅ Credit added successfully",
+    fail: "❌ Failed to add credit",
+    log: "Add Credit Error:",
+  },
+  deduct: {
+    allowZero: false,
+    invalid: "❌ Please provide a valid credit amount to deduct.",
+    newBalance: (old, n) => old - n,
+    ok: "✅ Credit deducted successfully",
+    fail: "❌ Failed to deduct credit",
+    log: "Deduct Credit Error:",
+  },
+  edit: {
+    allowZero: true,
+    invalid: "❌ Credit must be a whole number (0 or more).",
+    newBalance: (old, n) => n,
+    ok: "✏️ Credit edited successfully",
+    fail: "❌ Failed to update credit",
+    log: "Edit Credit Error:",
+  },
+};
+
+async function changeCredit(type, req, res) {
+  const op = OPS[type];
+  const trust_id = Number(req.params.trust_id); // numeric (QA-016 check on the route)
+  const { credit } = req.body || {};
+  const amount = parseCredit(credit, op.allowZero);
+  if (amount === null) {
+    return res.status(400).json({ success: false, message: op.invalid });
+  }
+  let reason = req.body?.reason;
+  if (reason === undefined || reason === null) reason = null;
+  else if (typeof reason !== "string" || reason.length > MAX_REASON) {
+    return res.status(400).json({ success: false, message: `❌ Reason must be text of at most ${MAX_REASON} characters.` });
+  }
+  const adminId = req.user.id; // a super admin (verifySuperAdmin)
+
+  const transaction = await sequelize.transaction();
   try {
-    const trust_id = parseInt(req.params.trust_id);
-    const { credit, reason } = req.body;
-    const adminId = req.user?.id || 1;
-
     const trust = await sequelize.query(
-      "SELECT * FROM trusts WHERE id = :trust_id",
-      { replacements: { trust_id }, type: QueryTypes.SELECT }
+      "SELECT id, credit FROM trusts WHERE id = :trust_id FOR UPDATE",
+      { replacements: { trust_id }, type: QueryTypes.SELECT, transaction }
     );
-
-    if (!trust || trust.length === 0) {
+    if (trust.length === 0) {
+      await transaction.rollback();
       return res.status(404).json({ success: false, message: "❌ Trust not found" });
     }
 
-    const oldCredit = trust[0].credit || 0;
-    const newCredit = oldCredit + Number(credit);
-
+    const oldCredit = Number(trust[0].credit) || 0;
+    const newCredit = op.newBalance(oldCredit, amount);
     if (newCredit < 0) {
+      await transaction.rollback();
       return res.status(400).json({ success: false, message: "❌ Insufficient credits. Balance cannot be negative." });
+    }
+    if (newCredit > MAX_CREDIT) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: `❌ Credit balance cannot be more than ${MAX_CREDIT}.` });
     }
 
     await sequelize.query(
       "UPDATE trusts SET credit = :newCredit, credit_reason = :reason WHERE id = :trust_id",
-      {
-        replacements: { newCredit, reason, trust_id },
-        type: QueryTypes.UPDATE,
-      }
+      { replacements: { newCredit, reason, trust_id }, type: QueryTypes.UPDATE, transaction }
     );
-
     await sequelize.query(
       `INSERT INTO trust_credit_transactions
        (trust_id, amount, previous_credit, new_credit, reason, type, created_by, "createdAt", "updatedAt")
-       VALUES (:trust_id, :amount, :prev, :newC, :reason, 'add', :adminId, NOW(), NOW())`,
+       VALUES (:trust_id, :amount, :prev, :newC, :reason, :type, :adminId, NOW(), NOW())`,
       {
-        replacements: {
-          trust_id,
-          amount: Number(credit),
-          prev: oldCredit,
-          newC: newCredit,
-          reason,
-          adminId,
-        },
+        replacements: { trust_id, amount, prev: oldCredit, newC: newCredit, reason, type, adminId },
         type: QueryTypes.INSERT,
+        transaction,
       }
     );
+    await transaction.commit();
 
-    return res.status(200).json({
-      success: true,
-      message: "✅ Credit added successfully",
-      data: { trust_id, newCredit, reason },
-    });
-
+    return res.status(200).json({ success: true, message: op.ok, data: { trust_id, newCredit, reason } });
   } catch (error) {
-    console.log("Add Credit Error:", error);
-    return res.status(500).json({ success: false, message: "❌ Failed to add credit" });
+    if (!transaction.finished) await transaction.rollback().catch(() => {});
+    console.log(op.log, error);
+    return res.status(500).json({ success: false, message: op.fail });
   }
-};
+}
+
+// ---------------- ADD CREDIT ----------------
+exports.addCredit = (req, res) => changeCredit("add", req, res);
 
 // ---------------- DEDUCT CREDIT ----------------
-exports.deductCredit = async (req, res) => {
-  try {
-    const trust_id = parseInt(req.params.trust_id);
-    const { credit, reason } = req.body;
-    const adminId = req.user?.id || 1;
+exports.deductCredit = (req, res) => changeCredit("deduct", req, res);
 
-    if (!credit || isNaN(credit) || Number(credit) <= 0) {
-      return res.status(400).json({ success: false, message: "❌ Please provide a valid credit amount to deduct." });
-    }
-
-    const trust = await sequelize.query(
-      "SELECT * FROM trusts WHERE id = :trust_id",
-      { replacements: { trust_id }, type: QueryTypes.SELECT }
-    );
-
-    if (!trust || trust.length === 0) {
-      return res.status(404).json({ success: false, message: "❌ Trust not found" });
-    }
-
-    const oldCredit = trust[0].credit || 0;
-    const amountToDeduct = Number(credit);
-    const newCredit = oldCredit - amountToDeduct;
-
-    if (newCredit < 0) {
-      return res.status(400).json({ success: false, message: "❌ Insufficient credits. Balance cannot be negative." });
-    }
-
-    await sequelize.query(
-      "UPDATE trusts SET credit = :newCredit, credit_reason = :reason WHERE id = :trust_id",
-      {
-        replacements: { newCredit, reason, trust_id },
-        type: QueryTypes.UPDATE,
-      }
-    );
-
-    await sequelize.query(
-      `INSERT INTO trust_credit_transactions
-       (trust_id, amount, previous_credit, new_credit, reason, type, created_by, "createdAt", "updatedAt")
-       VALUES (:trust_id, :amount, :prev, :newC, :reason, 'deduct', :adminId, NOW(), NOW())`,
-      {
-        replacements: {
-          trust_id,
-          amount: amountToDeduct,
-          prev: oldCredit,
-          newC: newCredit,
-          reason,
-          adminId,
-        },
-        type: QueryTypes.INSERT,
-      }
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "✅ Credit deducted successfully",
-      data: { trust_id, newCredit, reason },
-    });
-
-  } catch (error) {
-    console.log("Deduct Credit Error:", error);
-    return res.status(500).json({ success: false, message: "❌ Failed to deduct credit" });
-  }
-};
-
-// ---------------- EDIT CREDIT ----------------
-exports.editCredit = async (req, res) => {
-  try {
-    const trust_id = parseInt(req.params.trust_id);
-    const { credit, reason } = req.body;
-    const adminId = req.user?.id || 1;
-
-    const trust = await sequelize.query(
-      "SELECT * FROM trusts WHERE id = :trust_id",
-      { replacements: { trust_id }, type: QueryTypes.SELECT }
-    );
-
-    if (!trust || trust.length === 0) {
-      return res.status(404).json({ success: false, message: "❌ Trust not found" });
-    }
-
-    const oldCredit = trust[0].credit || 0;
-    const newCredit = Number(credit);
-
-    if (newCredit < 0) {
-      return res.status(400).json({ success: false, message: "❌ Credit value cannot be negative." });
-    }
-
-    await sequelize.query(
-      "UPDATE trusts SET credit = :newCredit, credit_reason = :reason WHERE id = :trust_id",
-      {
-        replacements: { newCredit, reason, trust_id },
-        type: QueryTypes.UPDATE,
-      }
-    );
-
-    await sequelize.query(
-      `INSERT INTO trust_credit_transactions
-       (trust_id, amount, previous_credit, new_credit, reason, type, created_by, "createdAt", "updatedAt")
-       VALUES (:trust_id, :amount, :prev, :newC, :reason, 'edit', :adminId, NOW(), NOW())`,
-      {
-        replacements: {
-          trust_id,
-          amount: newCredit,
-          prev: oldCredit,
-          newC: newCredit,
-          reason,
-          adminId,
-        },
-        type: QueryTypes.INSERT,
-      }
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "✏️ Credit edited successfully",
-      data: { trust_id, newCredit, reason },
-    });
-
-  } catch (error) {
-    console.log("Edit Credit Error:", error);
-    return res.status(500).json({ success: false, message: "❌ Failed to update credit" });
-  }
-};
+// ---------------- EDIT CREDIT (sets the balance) ----------------
+exports.editCredit = (req, res) => changeCredit("edit", req, res);
 
 // ---------------- GET CURRENT CREDIT (FINAL SUMMARY) ----------------
 exports.getCredit = async (req, res) => {
