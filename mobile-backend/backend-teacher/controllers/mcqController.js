@@ -163,31 +163,63 @@ exports.getTeacherMcqs = async (req, res) => {
 /**
  * UPDATE SINGLE MCQ
  */
+// QA-018: this handler used `title` without reading it from the body (ReferenceError on every call), and it
+// overwrote every column, so an edit that left out title or subject_id would have blanked them and moved
+// the question out of its group. Now only the fields that are sent change. Replies keep this API's style
+// (HTTP 200 with success:false for problems; status codes are QA-025).
+const MCQ_TEXT_FIELDS = ["question", "option_a", "option_b", "option_c", "option_d", "correct_answer", "title"];
+const isId = (v) => /^[1-9]\d{0,15}$/.test(String(v ?? ""));
+
 exports.updateMcq = async (req, res) => {
   try {
     const teacher = req.teacher;
-    const { id, question, option_a, option_b, option_c, option_d, correct_answer, subject_id } = req.body;
+    const body = req.body || {};
 
     if (!teacher || !teacher.id) {
       return res.status(200).json({ success: false, message: "Unauthorized" });
     }
+    if (!isId(body.id)) {
+      return res.status(200).json({ success: false, message: "A valid MCQ id is required." });
+    }
 
-    const [result] = await sequelize.query(
-      `
-      UPDATE mcq_questions 
-      SET question = :question, option_a = :option_a, option_b = :option_b, 
-          option_c = :option_c, option_d = :option_d, correct_answer = :correct_answer,
-          subject_id = :subject_id, title = :title
-      WHERE id = :id AND teacher_id = :teacher_id
-      RETURNING *
-      `,
-      {
-        replacements: {
-          id, question, option_a, option_b, option_c, option_d,
-          correct_answer, subject_id, title, teacher_id: teacher.id
-        },
-        type: QueryTypes.UPDATE
+    const set = [];
+    const replacements = { id: String(body.id), teacher_id: teacher.id };
+    for (const field of MCQ_TEXT_FIELDS) {
+      if (body[field] === undefined) continue;
+      const value = typeof body[field] === "number" ? String(body[field]) : body[field];
+      if (typeof value !== "string" || !value.trim()) {
+        return res.status(200).json({ success: false, message: `${field} cannot be empty.` });
       }
+      if ((field === "correct_answer" || field === "title") && value.trim().length > 255) {
+        return res.status(200).json({ success: false, message: `${field} is too long (max 255 characters).` });
+      }
+      set.push(`${field} = :${field}`);
+      replacements[field] = value.trim();
+    }
+    if (body.explanation !== undefined) {
+      if (body.explanation !== null && typeof body.explanation !== "string") {
+        return res.status(200).json({ success: false, message: "explanation must be text." });
+      }
+      set.push("explanation = :explanation");
+      replacements.explanation = body.explanation === null ? null : body.explanation.trim() || null;
+    }
+    if (body.subject_id !== undefined) {
+      if (body.subject_id !== null && body.subject_id !== "" && !isId(body.subject_id)) {
+        return res.status(200).json({ success: false, message: "subject_id must be a subject id, or null for General." });
+      }
+      set.push("subject_id = :subject_id");
+      replacements.subject_id = body.subject_id === null || body.subject_id === "" ? null : Number(body.subject_id);
+    }
+    if (set.length === 0) {
+      return res.status(200).json({ success: false, message: "Nothing to update." });
+    }
+
+    // column names come only from the fixed lists above; values are parameters
+    const result = await sequelize.query(
+      `UPDATE mcq_questions SET ${set.join(", ")}, updated_at = NOW()
+       WHERE id = :id AND teacher_id = :teacher_id
+       RETURNING id`,
+      { replacements, type: QueryTypes.SELECT }
     );
 
     if (!result || result.length === 0) {
