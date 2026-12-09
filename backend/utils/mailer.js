@@ -119,4 +119,59 @@ const sendAdminDemoNotification = async (adminEmail, demoData) => {
   }
 };
 
-module.exports = { sendOTPEmail, sendAdminDemoNotification };
+const escapeHtml = (v) => String(v == null ? '' : v)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/**
+ * NEW-11: emails a school its login details (never a password; the server only stores encrypted ones).
+ * Sent only to the school's own registered login email, chosen by the caller from the database.
+ * @param {string} to - The school's login email (from the schools table).
+ * @param {{school_name:string, school_code?:string, section?:string}} school
+ * @returns {Promise<void>} throws when the email could not be sent
+ */
+const sendSchoolLoginDetailsEmail = async (to, school) => {
+  const base = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  const loginUrl = base ? `${base}/login` : '';
+  const row = (label, value) => (value ? `<p style="margin: 5px 0;"><strong>${label}:</strong> ${escapeHtml(value)}</p>` : '');
+  const mailOptions = {
+    from: `"${process.env.BREVO_SENDER_NAME}" <${process.env.BREVO_SENDER_EMAIL}>`,
+    to,
+    subject: `Your Shikshalaya login details - ${String(school.school_name || '').replace(/[\r\n]+/g, ' ')}`,
+    html: `
+  <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background-color: #f9fafb; border-radius: 8px;">
+    <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; border: 1px solid #e5e7eb;">
+      <h2 style="margin-top: 0; color: #111827;">Your school's login details</h2>
+      <p style="font-size: 15px; color: #374151; line-height: 1.6;">Dear School Administrator,</p>
+      <p style="font-size: 15px; color: #374151; line-height: 1.6;">
+        Your school can sign in to <strong>Shikshalaya</strong> with the details below.
+      </p>
+      <div style="background-color: #f4f7ff; padding: 20px; border-radius: 6px; margin: 20px 0; border-left: 4px solid #2563eb;">
+        ${row('School', school.school_name)}
+        ${row('School code', school.school_code)}
+        ${row('Section', school.section)}
+        ${row('Login email', to)}
+        ${loginUrl ? `<p style="margin: 5px 0;"><strong>Login page:</strong> <a href="${escapeHtml(loginUrl)}">${escapeHtml(loginUrl)}</a></p>` : ''}
+      </div>
+      <p style="font-size: 14px; color: #374151; line-height: 1.6;">
+        For your security this email does not contain your password. If you don't have it, use
+        <strong>Forgot password</strong> on the login page, or ask your administrator to reset it.
+      </p>
+      <hr style="margin: 25px 0; border: none; border-top: 1px solid #e5e7eb;" />
+      <p style="font-size: 12px; color: #9ca3af; text-align: center;">
+        © ${new Date().getFullYear()} Shikshalaya. All rights reserved.<br/>
+        This is an automated message. Please do not reply to this email.
+      </p>
+    </div>
+  </div>
+    `,
+  };
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`School login details email sent to ${maskEmail(to)}`);
+  } catch (error) {
+    console.error(`Error sending school login details email to ${maskEmail(to)}:`, error.message);
+    throw new Error('Failed to send school login details email');
+  }
+};
+
+module.exports = { sendOTPEmail, sendAdminDemoNotification, sendSchoolLoginDetailsEmail };

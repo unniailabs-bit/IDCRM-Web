@@ -112,9 +112,7 @@ export function SchoolDetail() {
 
   const handleSendCredentials = async () => {
     try {
-      await schoolService.sendSchoolCredentials(parseInt(id!), {
-        email: credentials.email,
-      });
+      await schoolService.sendSchoolCredentials(parseInt(id!));
       toast.success(t('schools.credentialsSent'));
     } catch (error: any) {
       console.error('Error sending credentials:', error);

@@ -130,9 +130,7 @@ export function SchoolManagement() {
   const handleSendCredentials = async () => {
     if (!selectedSchoolForCredentials) return;
     try {
-      await schoolService.sendSchoolCredentials(selectedSchoolForCredentials.id, {
-        email: credentials.email,
-      });
+      await schoolService.sendSchoolCredentials(selectedSchoolForCredentials.id);
       toast.success(t('schools.credentialsSent'));
     } catch (error: any) {
       console.error('Error sending credentials:', error);

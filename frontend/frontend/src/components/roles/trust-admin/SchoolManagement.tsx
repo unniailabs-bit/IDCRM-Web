@@ -141,14 +141,11 @@ export function SchoolManagement() {
     }
   };
 
-  const handleSendCredentials = async (email?: string) => {
+  const handleSendCredentials = async () => {
     if (!selectedSchoolForCredentials) return;
 
     try {
-      const response = await trustSchoolApi.sendSchoolCredentials(
-        selectedSchoolForCredentials.id,
-        email || selectedSchoolForCredentials.email
-      );
+      const response = await trustSchoolApi.sendSchoolCredentials(selectedSchoolForCredentials.id);
       if (response.success) {
         toast.success(t('schoolManagement.credentialsSent'));
       }

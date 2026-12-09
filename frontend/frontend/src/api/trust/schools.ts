@@ -160,10 +160,11 @@ export const trustSchoolApi = {
     return response.data;
   },
 
-  sendSchoolCredentials: async (schoolId: number, email?: string, password?: string) => {
+  // NEW-11: emails the school's own registered login email; never a password or another address
+  sendSchoolCredentials: async (schoolId: number) => {
     const response = await axiosInstance.post<{ success: boolean; message: string; data: any }>(
       `/api/trust/schools/${schoolId}/send-credentials`,
-      { email, password }
+      {}
     );
     return response.data;
   },

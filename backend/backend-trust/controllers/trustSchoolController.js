@@ -3,6 +3,7 @@ const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 const bcrypt = require('../../utils/password');
 const { maskEmail } = require('../../utils/logMask');
+const { sendSchoolLoginDetailsEmail } = require('../../utils/mailer');
 
 const INTEGER_MAX = 2147483647;
 const isDbTeacherId = (id) => Number.isInteger(id) && id > 0 && id <= INTEGER_MAX;
@@ -1115,7 +1116,6 @@ const sendSchoolCredentials = async (req, res) => {
   try {
     const trustId = req.user?.id;
     const { school_id } = req.params;
-    const { email, password } = req.body;
 
     if (!trustId) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
@@ -1133,38 +1133,21 @@ const sendSchoolCredentials = async (req, res) => {
       return res.status(403).json({ success: false, message: 'School not found or unauthorized' });
     }
 
-    const recipientEmail = email || school[0].email;
-    const loginPassword = password; // Password should be provided or generated
-
-    // TODO: Implement email sending
-    // Use nodemailer or similar service
-    const emailContent = {
-      to: recipientEmail,
-      subject: `School Login Credentials - ${school[0].school_name}`,
-      html: `
-        <h2>School Login Credentials</h2>
-        <p>Dear School Administrator,</p>
-        <p>Your school has been registered on the ID CRM platform. Please find your login credentials below:</p>
-        <div style="background: #f5f5f5; padding: 20px; border-radius: 5px; margin: 20px 0;">
-          <p><strong>School Name:</strong> ${school[0].school_name}</p>
-          <p><strong>School Code:</strong> ${school[0].school_code}</p>
-          <p><strong>Section:</strong> ${school[0].section}</p>
-          <p><strong>Login Email:</strong> ${school[0].email}</p>
-          <p><strong>Password:</strong> ${loginPassword || '[Password set during creation]'}</p>
-          <p><strong>Login URL:</strong> ${process.env.FRONTEND_URL || 'http://localhost:3000'}/login</p>
-        </div>
-        <p>Please keep these credentials secure and change your password after first login.</p>
-        <p>Best regards,<br>ID CRM Platform</p>
-      `
-    };
-
-    // Placeholder for email sending
-    // QA-066: never log the email body (it contains the password). NEW-11: no email is actually sent.
-    console.log(`Credentials email should be sent to ${maskEmail(emailContent.to)} (school ${school[0].id}); not implemented`);
+    // NEW-11: really send the email, only to the school's registered login email (a typed address is ignored),
+    // and never with a password (only encrypted passwords are stored).
+    const recipientEmail = String(school[0].email || '').trim();
+    if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+      return res.status(400).json({ success: false, message: 'This school has no valid login email. Add one to the school first.' });
+    }
+    try {
+      await sendSchoolLoginDetailsEmail(recipientEmail, school[0]);
+    } catch (mailError) {
+      return res.status(502).json({ success: false, message: "Couldn't send the email. Please try again later, or copy the details and share them yourself." });
+    }
 
     res.json({
       success: true,
-      message: 'Credentials sent successfully',
+      message: `Login details emailed to ${recipientEmail}`,
       data: {
         email_sent_to: recipientEmail
       }

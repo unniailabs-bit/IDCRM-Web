@@ -529,12 +529,12 @@ export function CreateSchool() {
   const handleSendCredentials = async () => {
     try {
       if (createdSchool) {
-        await schoolService.sendSchoolCredentials(createdSchool.id, { email, password });
-        toast.success('Credentials sent successfully');
+        await schoolService.sendSchoolCredentials(createdSchool.id);
+        toast.success(t('schools.credentialsSent'));
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error sending credentials:', error);
-      toast.error('Failed to send credentials');
+      toast.error(error.response?.data?.message || 'Failed to send credentials');
     }
   };
 

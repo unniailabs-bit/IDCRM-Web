@@ -107,7 +107,7 @@ export function TrustSchoolDetail() {
 
   const handleSendCredentials = async () => {
     try {
-      await trustSchoolApi.sendSchoolCredentials(parseInt(id!), credentials.email);
+      await trustSchoolApi.sendSchoolCredentials(parseInt(id!));
       toast.success(t('schoolDetail.credentialsSent'));
     } catch (error: any) {
       console.error('Error sending credentials:', error);

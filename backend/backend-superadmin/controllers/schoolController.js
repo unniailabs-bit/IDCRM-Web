@@ -3,6 +3,7 @@ const { classKey, divisionKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
 const bcrypt = require('../../utils/password');
 const { maskEmail } = require('../../utils/logMask');
+const { sendSchoolLoginDetailsEmail } = require('../../utils/mailer');
 
 // Helper to log debug messages with timestamp
 const log = (message, data = null) => {
@@ -715,7 +716,6 @@ const resetSchoolPassword = async (req, res) => {
 const sendSchoolCredentials = async (req, res) => {
   try {
     const { id } = req.params;
-    const { email, password } = req.body;
 
     const school = await sequelize.query(
       `SELECT id, school_name, email, school_code, section 
@@ -728,15 +728,21 @@ const sendSchoolCredentials = async (req, res) => {
       return res.status(404).json({ success: false, message: 'School not found' });
     }
 
-    const recipientEmail = email || school[0].email;
-    const loginPassword = password;
-
-    // QA-066: never log the password (this used to print it in plain text). NEW-11: no email is actually sent.
-    console.log(`Credentials email should be sent to ${maskEmail(recipientEmail)} (school ${school[0].id}); not implemented`);
+    // NEW-11: really send the email, only to the school's registered login email (a typed address is ignored),
+    // and never with a password (only encrypted passwords are stored).
+    const recipientEmail = String(school[0].email || '').trim();
+    if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+      return res.status(400).json({ success: false, message: 'This school has no valid login email. Add one to the school first.' });
+    }
+    try {
+      await sendSchoolLoginDetailsEmail(recipientEmail, school[0]);
+    } catch (mailError) {
+      return res.status(502).json({ success: false, message: "Couldn't send the email. Please try again later, or copy the details and share them yourself." });
+    }
 
     res.json({
       success: true,
-      message: 'Credentials sent successfully',
+      message: `Login details emailed to ${recipientEmail}`,
       data: {
         email_sent_to: recipientEmail
       }
