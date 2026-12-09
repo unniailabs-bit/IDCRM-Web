@@ -55,6 +55,9 @@ const { notFound, errorHandler, clientError } = require('./utils/errorHandler');
 // QA-061: behind Cloud Run, trust exactly one proxy hop so req.ip is the real client address
 // (with no setting every user looked like the same address; "true" would let clients fake it)
 app.set('trust proxy', 1);
+// QA-062: no "X-Powered-By: Express"; security headers on every response (also CORS refusals and errors)
+app.disable('x-powered-by');
+app.use(require('./utils/securityHeaders').securityHeaders);
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
@@ -63,18 +66,8 @@ const { generalApiLimiter } = require('./middleware/rateLimiter');
 app.use(generalApiLimiter); // Apply to all routes for baseline protection
 
 // ------------------- CORS Setup -------------------
-const allowedOrigins = [
-  "http://localhost:3000",
-  "https://crm.mydigiinfocard.com",
-  "https://uat.mydigiinfocard.com",
-  process.env.FRONTEND_URL,
-].filter(Boolean); // Remove undefined values
-
-// Add Cloud Run pattern matching
-const isCloudRunOrigin = (origin) => {
-  if (!origin) return false;
-  return origin.includes('.run.app') || origin.includes('cloudfunctions.net');
-};
+// QA-062: exact list of website addresses (utils/corsOrigins.js); local addresses only outside production
+const { isAllowedOrigin } = require('./utils/corsOrigins');
 
 app.use(
   cors({
@@ -82,18 +75,7 @@ app.use(
       // Allow requests with no origin (mobile apps, Postman, etc.)
       if (!origin) return callback(null, true);
 
-      // Check if it's a Cloud Run domain
-      if (isCloudRunOrigin(origin)) {
-        return callback(null, true);
-      }
-
-      // Check against allowed origins
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      // In development, allow all
-      if (process.env.NODE_ENV !== 'production') {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 

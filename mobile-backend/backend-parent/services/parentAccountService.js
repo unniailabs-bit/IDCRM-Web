@@ -44,6 +44,22 @@ async function passwordMatches(password, storedPassword) {
     return password === storedPassword;
 }
 
+// QA-062: an old password stored unencrypted is saved encrypted after a successful login
+// (only if it is still the same value, so a password changed meanwhile is never overwritten)
+async function savePlainPasswordHashed(table, id, password, storedPassword) {
+    if (!["teachers", "parent_accounts"].includes(table)) return;
+    if (!storedPassword || String(storedPassword).startsWith("$2")) return;
+    try {
+        const hashed = await bcrypt.hash(String(password), 10);
+        await sequelize.query(
+            `UPDATE ${table} SET password = :hashed WHERE id = :id AND password = :old`,
+            { replacements: { hashed, id, old: storedPassword }, type: QueryTypes.UPDATE },
+        );
+    } catch (error) {
+        console.warn(`Could not save a ${table} password encrypted:`, error.message);
+    }
+}
+
 async function hashPasswordIfNeeded(password) {
     if (!password) return null;
     if (String(password).startsWith("$2")) return password;
@@ -158,6 +174,7 @@ async function findMatchingTeachers(phone, password) {
     const matched = [];
     for (const teacher of teachers) {
         if (await passwordMatches(password, teacher.password)) {
+            await savePlainPasswordHashed("teachers", teacher.id, password, teacher.password);
             matched.push(teacher);
         }
     }
@@ -397,6 +414,7 @@ async function authenticateParent(phone, password) {
 
     if (parentAccount) {
         let accountPasswordOk = await passwordMatches(password, parentAccount.password);
+        if (accountPasswordOk) await savePlainPasswordHashed("parent_accounts", parentAccount.id, password, parentAccount.password);
         console.log(`[Auth] parent_accounts id=${parentAccount.id} found for ${maskPhone(normalizedPhone)}`);
 
         if (!accountPasswordOk) {
@@ -683,6 +701,7 @@ module.exports = {
     getStudentById,
     getTeacherById,
     migratePlainStudentPassword,
+    savePlainPasswordHashed,
     syncParentPasswordToLinkedStudents,
     ensureLinksForStudents,
     linkUnlinkedStudentsForAccount,

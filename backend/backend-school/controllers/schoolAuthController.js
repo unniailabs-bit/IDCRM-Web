@@ -147,7 +147,7 @@ const loginSchool = async (req, res) => {
       role: 'school',
     };
 
-    const jwtSecret = process.env.JWT_SECRET || 'defaultSecretKey';
+    const jwtSecret = process.env.JWT_SECRET; // QA-062: no fallback secret; signing fails if it is missing
 
     // #region agent log
     fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{

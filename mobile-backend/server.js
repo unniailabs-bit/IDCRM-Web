@@ -14,9 +14,14 @@ const { notFound, errorHandler } = require("./utils/errorHandler"); // QA-013
 // Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers.
 // QA-061: exactly one hop (Cloud Run), so req.ip is the real client and cannot be faked with X-Forwarded-For
 app.set("trust proxy", 1);
+// QA-062: no "X-Powered-By: Express"; security headers on every response
+app.disable("x-powered-by");
+app.use(require("./utils/securityHeaders").securityHeaders);
 
 // Middlewares
-app.use(cors());
+// QA-062: only the website's own addresses (was "*"); the app sends no Origin, so it is not affected
+const { isAllowedOrigin } = require("./utils/corsOrigins");
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || isAllowedOrigin(origin)) }));
 // QA-025: res.errorStatus(code): real status codes for app 1.0.7+ (header X-Api-Errors: http), HTTP 200 for older apps
 app.use(require("./utils/appErrorStatus").appErrorStatus);
 app.use(express.json());

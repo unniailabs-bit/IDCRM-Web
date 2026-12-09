@@ -16,16 +16,31 @@ async function passwordMatches(password, storedPassword) {
   return password === storedPassword;
 }
 
+// QA-062: an old password stored unencrypted is saved encrypted after a successful login
+// (only if it is still the same value, so a password changed meanwhile is never overwritten)
+async function savePlainPasswordHashed(teacherId, password, storedPassword) {
+  if (!storedPassword || String(storedPassword).startsWith('$2')) return;
+  try {
+    const hashed = await bcrypt.hash(String(password), 10);
+    await sequelize.query(
+      'UPDATE teachers SET password = :hashed WHERE id = :id AND password = :old',
+      { replacements: { hashed, id: teacherId, old: storedPassword }, type: QueryTypes.UPDATE }
+    );
+  } catch (error) {
+    console.warn('Could not save a teacher password encrypted:', error.message);
+  }
+}
+
 function issueSelectionToken(payload) {
   return jwt.sign(
     { ...payload, purpose: 'profile_selection' },
-    process.env.JWT_SECRET || 'secretkey',
+    process.env.JWT_SECRET,
     { expiresIn: '10m' }
   );
 }
 
 function verifySelectionToken(token) {
-  const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secretkey');
+  const decoded = jwt.verify(token, process.env.JWT_SECRET);
   if (decoded.purpose !== 'profile_selection') {
     throw new Error('Invalid selection token');
   }
@@ -50,6 +65,7 @@ async function findMatchingTeachers(email, password) {
   const matched = [];
   for (const teacher of teachers) {
     if (await passwordMatches(password, teacher.password)) {
+      await savePlainPasswordHashed(teacher.id, password, teacher.password);
       matched.push(teacher);
     }
   }
@@ -95,7 +111,7 @@ function buildTeacherLoginResponse(teacher) {
       class_id: teacher.class_id,
       division_id: teacher.division_id,
     },
-    process.env.JWT_SECRET || 'secretkey',
+    process.env.JWT_SECRET,
     { expiresIn: '30d' }
   );
 

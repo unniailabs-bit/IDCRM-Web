@@ -33,7 +33,7 @@ exports.loginSuperAdmin = async (req, res) => {
 
     const token = jwt.sign(
       { id: admin.id, email: admin.email, role: 'superadmin' },
-      process.env.JWT_SECRET || 'secretkey',
+      process.env.JWT_SECRET,
       { expiresIn: '30d' }
     );
 
