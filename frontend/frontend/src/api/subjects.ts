@@ -82,5 +82,17 @@ export const subjectsApi = {
       throw error;
     }
   },
+
+  // NEW-04: school admin renames a subject for their own school's teachers only (other schools keep it)
+  renameForMySchool: async (
+    from: string,
+    to: string
+  ): Promise<{ success: boolean; message: string; data: { subject: Subject; teachers_updated: number } }> => {
+    const response = await axiosInstance.post<{ success: boolean; message: string; data: { subject: Subject; teachers_updated: number } }>(
+      '/api/school/subjects/rename',
+      { from, to }
+    );
+    return response.data;
+  },
 };
 

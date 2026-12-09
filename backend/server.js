@@ -139,6 +139,7 @@ fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056', { met
 // #endregion
 app.use('/api/school/auth', schoolAuthRoutes);
 app.use('/api/school/id-card-templates', require('./backend-school/routes/idCardTemplateRoutes')); // ID card templates per school (mounted before the generic /api/school routers)
+app.use('/api/school/subjects', require('./backend-school/routes/schoolSubjectRoutes')); // NEW-04: rename a subject for this school only (before the generic /api/school routers)
 app.use('/api/school/notifications', require('./backend-school/routes/notificationRoutes')); // [NEW] Notification Routes (Moved up)
 app.use('/api/school/calendar', require('./backend-school/routes/schoolCalendarRoutes')); // [NEW] School Calendar Routes
 app.use("/api/school", digitalFormsRoutes);

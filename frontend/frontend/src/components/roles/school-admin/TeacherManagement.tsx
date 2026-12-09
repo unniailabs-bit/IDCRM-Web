@@ -213,28 +213,29 @@ export function TeacherManagement() {
 
     setIsUpdatingSubject(true);
     try {
-      const response = await subjectsApi.updateSubject(subject.id, { name });
-      if (response.success && response.data) {
+      // NEW-04: only this school's teachers change; the shared list keeps the old name for other schools
+      const response = await subjectsApi.renameForMySchool(subject.name, name);
+      if (response.success && response.data?.subject) {
+        const renamed = response.data.subject;
         setSubjects((currentSubjects) =>
-          currentSubjects
-            .map((item) => (item.id === subject.id ? response.data : item))
+          (currentSubjects.some((item) => item.id === renamed.id) ? currentSubjects : [...currentSubjects, renamed])
             .sort((a, b) => a.name.localeCompare(b.name))
         );
         setTeachers((currentTeachers) =>
           currentTeachers.map((teacher) =>
-            teacher.subject?.toLowerCase() === subject.name.toLowerCase()
-              ? { ...teacher, subject: response.data.name }
+            teacher.subject?.trim().toLowerCase() === subject.name.toLowerCase()
+              ? { ...teacher, subject: renamed.name }
               : teacher
           )
         );
         if (subjectFilter.toLowerCase() === subject.name.toLowerCase()) {
-          setSubjectFilter(response.data.name);
+          setSubjectFilter(renamed.name);
         }
-        setEditTeacher((currentTeacher) => ({ ...currentTeacher, subject: response.data.name }));
+        setEditTeacher((currentTeacher) => ({ ...currentTeacher, subject: renamed.name }));
         setShowCustomSubjectInput(false);
         setIsRenamingSubject(false);
         setCustomSubjectName('');
-        toast.success(t('teacherManagement.subjectUpdatedSuccess'));
+        toast.success(t('teacherManagement.subjectRenamedForSchool', { count: response.data.teachers_updated }));
       }
     } catch (error: any) {
       console.error('Error updating subject:', error);
