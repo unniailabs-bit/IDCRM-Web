@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { parentSessionEnded, DEFAULT_PASSWORD_SESSION_ENDED_MESSAGE } = require("../../utils/defaultPassword"); // NEW-24
 
 const parentAuth = async (req, res, next) => {
   try {
@@ -14,6 +15,11 @@ const parentAuth = async (req, res, next) => {
     if (decoded.role !== "parent" || decoded.purpose) {
       return res.status(403).json({ success: false, message: "Forbidden: parent login required" });
     }
+    // NEW-24: sessions from the shared starting password end at the cut-off
+    if (parentSessionEnded(decoded)) {
+      return res.status(401).json({ success: false, message: DEFAULT_PASSWORD_SESSION_ENDED_MESSAGE });
+    }
+    req.defaultPasswordSession = Boolean(decoded.dpw);
     const studentId = decoded.active_student_id || decoded.id;
     req.parentAccountId = decoded.parent_account_id || null;
 

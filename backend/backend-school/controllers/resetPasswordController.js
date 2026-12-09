@@ -33,6 +33,13 @@ exports.resetStudentPassword = async (req, res) => {
                 message: "Password must be at least 4 characters",
             });
         }
+        // NEW-24: not the shared starting password every new student gets (the parent app refuses it from the cut-off)
+        if (new_password.trim().toLowerCase() === "temporary123") {
+            return res.status(400).json({
+                success: false,
+                message: "This is the shared starting password. Please choose a different password for this parent.",
+            });
+        }
 
         // Normalize phone to last 10 digits
         const digits = String(phone).replace(/\D/g, "");

@@ -3,6 +3,7 @@ const bcrypt = require("../../utils/password");
 const { QueryTypes } = require("sequelize");
 const sequelize = require("../../config/db");
 const { maskPhone } = require("../../utils/logMask");
+const { isDefaultPassword } = require("../../utils/defaultPassword"); // NEW-24
 
 let parentAccountsReady = null;
 
@@ -109,12 +110,14 @@ function buildTeacherPayload(teacher) {
 
 const PARENT_TOKEN_EXPIRY = process.env.PARENT_TOKEN_EXPIRY || "90d";
 
-function issueParentToken(student, parentAccountId = null) {
+// NEW-24: options.defaultPassword marks a session that logged in with the shared starting password ("dpw")
+function issueParentToken(student, parentAccountId = null, options = {}) {
     const payload = {
         id: Number(student.id),
         school_id: Number(student.school_id),
         role: "parent",
     };
+    if (options.defaultPassword) payload.dpw = true;
     if (parentAccountId) {
         payload.parent_account_id = Number(parentAccountId);
         payload.active_student_id = Number(student.id);
@@ -452,7 +455,12 @@ async function authenticateParent(phone, password) {
                 }
             }
 
-            if (legacyCandidates.length > 0) {
+            // NEW-24: never copy the shared starting password over the parent's own password
+            // (a student added later still gets it from the database default)
+            if (legacyCandidates.length > 0 && isDefaultPassword(password)) {
+                accountPasswordOk = true;
+                console.log(`[Auth] parent_accounts id=${parentAccount.id} matched a student with the starting password; account password kept`);
+            } else if (legacyCandidates.length > 0) {
                 // Update parent_accounts password to the correct one
                 const hashed = await hashPasswordIfNeeded(password);
                 await sequelize.query(

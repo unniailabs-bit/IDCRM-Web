@@ -4,6 +4,13 @@ const { QueryTypes } = require("sequelize");
 const sequelize = require("../../config/db");
 const { sendOtpEmail } = require("../../config/mailer");
 const parentAccountService = require("../../backend-parent/services/parentAccountService");
+const {
+  isDefaultPassword,
+  isDefaultPasswordLike,
+  defaultPasswordRefused,
+  DEFAULT_PASSWORD_REFUSED_MESSAGE,
+  DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE,
+} = require("../../utils/defaultPassword"); // NEW-24
 
 const {
   normalizeEmail,
@@ -43,12 +50,14 @@ function completeTeacherLogin(res, teacher) {
   });
 }
 
-function completeParentLogin(res, student, parentAccount) {
-  const token = issueParentToken(student, parentAccount?.id || null);
+// NEW-24: usedDefault = the parent logged in with the shared starting password; the app must make them change it
+function completeParentLogin(res, student, parentAccount, usedDefault = false) {
+  const token = issueParentToken(student, parentAccount?.id || null, { defaultPassword: usedDefault });
   return res.json({
     success: true,
     message: "Login successful",
     requires_selection: false,
+    must_change_password: Boolean(usedDefault),
     token,
     user: buildStudentUserPayload(student),
     parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
@@ -57,7 +66,7 @@ function completeParentLogin(res, student, parentAccount) {
 
 async function finalizeParentStudent(res, student, password) {
   await migratePlainStudentPassword(student.id, password, student.password);
-  return completeParentLogin(res, student, null);
+  return completeParentLogin(res, student, null, isDefaultPassword(password));
 }
 
 exports.teacherLogin = async (req, res) => {
@@ -131,6 +140,12 @@ exports.unifiedLogin = async (req, res) => {
       return completeTeacherLogin(res, matchedTeachers[0]);
     }
 
+    // NEW-24: the shared starting password (teachers above are not affected)
+    const usedDefault = isDefaultPassword(password);
+    if (usedDefault && defaultPasswordRefused()) {
+      return res.status(401).json({ success: false, message: DEFAULT_PASSWORD_REFUSED_MESSAGE });
+    }
+
     const { parentAccount, students } = await authenticateParent(
       normalizedPhone,
       password,
@@ -152,11 +167,13 @@ exports.unifiedLogin = async (req, res) => {
         selection_type: "student",
         message: "Select the student profile to continue",
         parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
+        must_change_password: usedDefault,
         selection_token: issueSelectionToken({
           selection_type: "student",
           phone: normalizedPhone,
           parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
           student_ids: students.map((s) => Number(s.id)),
+          ...(usedDefault ? { dpw: true } : {}),
         }),
         options: optionRows.map(mapStudentOption),
       });
@@ -167,7 +184,7 @@ exports.unifiedLogin = async (req, res) => {
       password,
       students[0].password,
     );
-    return completeParentLogin(res, students[0], parentAccount);
+    return completeParentLogin(res, students[0], parentAccount, usedDefault);
   } catch (error) {
     console.error("Login Error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
@@ -227,9 +244,13 @@ exports.selectProfile = async (req, res) => {
           message: "Student not found",
         });
       }
+      // NEW-24: a selection token from a login with the starting password (refused from the cut-off)
+      if (decoded.dpw && defaultPasswordRefused()) {
+        return res.status(401).json({ success: false, message: DEFAULT_PASSWORD_REFUSED_MESSAGE });
+      }
       return completeParentLogin(res, student, {
         id: decoded.parent_account_id || null,
-      });
+      }, Boolean(decoded.dpw));
     }
 
     return res.status(400).json({
@@ -488,6 +509,9 @@ exports.verifyOtpAndResetPassword = async (req, res) => {
         success: false,
         message: "All fields (phone, otp, newPassword) are required",
       });
+    }
+    if (isDefaultPasswordLike(newPassword)) { // NEW-24
+      return res.status(400).json({ success: false, message: DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE });
     }
 
     const hashed = await hashPasswordIfNeeded(newPassword);

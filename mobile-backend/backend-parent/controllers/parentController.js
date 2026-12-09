@@ -1,6 +1,13 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
 const parentAccountService = require("../services/parentAccountService");
+const {
+  isDefaultPassword,
+  isDefaultPasswordLike,
+  defaultPasswordRefused,
+  DEFAULT_PASSWORD_REFUSED_MESSAGE,
+  DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE,
+} = require("../../utils/defaultPassword"); // NEW-24
 
 const {
   authenticateParent,
@@ -15,6 +22,7 @@ const {
   studentLinkedToParent,
   normalizePhone,
   normalizeEmail,
+  phoneSqlExpr,
   hashPasswordIfNeeded,
   syncParentPasswordToLinkedStudents,
   parentAccountsTableExists,
@@ -44,6 +52,12 @@ exports.parentLogin = async (req, res) => {
         .json({ success: false, message: "Phone number and password are required" });
     }
 
+    // NEW-24: the shared starting password
+    const usedDefault = isDefaultPassword(password);
+    if (usedDefault && defaultPasswordRefused()) {
+      return res.status(res.errorStatus(401)).json({ success: false, message: DEFAULT_PASSWORD_REFUSED_MESSAGE });
+    }
+
     const { parentAccount, students } = await authenticateParent(
       normalizedPhone,
       password,
@@ -66,11 +80,13 @@ exports.parentLogin = async (req, res) => {
         selection_type: "student",
         message: "Select the student profile to continue",
         parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
+        must_change_password: usedDefault,
         selection_token: issueSelectionToken({
           selection_type: "student",
           phone: normalizedPhone,
           parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
           student_ids: students.map((s) => Number(s.id)),
+          ...(usedDefault ? { dpw: true } : {}),
         }),
         options: optionRows.map(mapStudentOption),
       });
@@ -82,12 +98,13 @@ exports.parentLogin = async (req, res) => {
       students[0].password,
     );
 
-    const token = issueParentToken(students[0], parentAccount?.id || null);
+    const token = issueParentToken(students[0], parentAccount?.id || null, { defaultPassword: usedDefault });
 
     return res.json({
       success: true,
       message: "Login successful",
       requires_selection: false,
+      must_change_password: usedDefault,
       token,
       parent: buildStudentUserPayload(students[0]),
       parent_account_id: parentAccount?.id ? Number(parentAccount.id) : null,
@@ -106,6 +123,16 @@ exports.updateParentProfile = async (req, res) => {
     const parentId = req.parent.id;
     const parentAccountId = req.parentAccountId || null;
     const { first_name, last_name, father_email, password } = req.body;
+
+    // NEW-24: a parent's own password: at least 6 characters and not the shared starting password
+    if (password) {
+      if (typeof password !== "string" || password.length < 6) {
+        return res.status(res.errorStatus(400)).json({ success: false, message: "Password must be at least 6 characters." });
+      }
+      if (isDefaultPasswordLike(password)) {
+        return res.status(res.errorStatus(400)).json({ success: false, message: DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE });
+      }
+    }
 
     const updates = [];
     const replacements = { id: parentId };
@@ -151,6 +178,14 @@ exports.updateParentProfile = async (req, res) => {
           },
         );
         await syncParentPasswordToLinkedStudents(parentAccountId, hashed);
+        // NEW-24: also every student with this parent's phone that is not linked yet, so the starting
+        // password stops working for this phone (the login also checks those students)
+        await sequelize.query(
+          `UPDATE student_forms SET password = :password
+           WHERE ${phoneSqlExpr("father_phone")} IN (SELECT ${phoneSqlExpr("phone")} FROM parent_accounts WHERE id = :id AND phone IS NOT NULL)
+              OR ${phoneSqlExpr("mother_phone")} IN (SELECT ${phoneSqlExpr("phone")} FROM parent_accounts WHERE id = :id AND phone IS NOT NULL)`,
+          { replacements: { password: hashed, id: parentAccountId }, type: QueryTypes.UPDATE },
+        );
       }
     }
 
@@ -167,10 +202,13 @@ exports.updateParentProfile = async (req, res) => {
       type: QueryTypes.UPDATE,
     });
 
-    return res.json({
-      success: true,
-      message: "Profile updated successfully",
-    });
+    // NEW-24: after a password change, a fresh session token without the "starting password" mark
+    const result = { success: true, message: "Profile updated successfully" };
+    if (password) {
+      result.token = issueParentToken(req.parent, parentAccountId);
+      result.must_change_password = false;
+    }
+    return res.json(result);
   } catch (error) {
     console.error("Update Parent Profile Error:", error);
     return res.status(res.errorStatus(500)).json({ success: false, message: "Could not update profile. Please try again." });
@@ -257,10 +295,12 @@ exports.switchStudent = async (req, res) => {
       });
     }
 
-    const token = issueParentToken(student, parentAccountId);
+    // NEW-24: switching student keeps the "starting password" mark of the session
+    const token = issueParentToken(student, parentAccountId, { defaultPassword: req.defaultPasswordSession });
     return res.json({
       success: true,
       message: "Student profile switched",
+      must_change_password: Boolean(req.defaultPasswordSession),
       token,
       user: buildStudentUserPayload(student),
       parent_account_id: parentAccountId ? Number(parentAccountId) : null,
@@ -486,6 +526,9 @@ exports.adminResetPassword = async (req, res) => {
         success: false,
         message: "Phone and new password are required.",
       });
+    }
+    if (isDefaultPasswordLike(new_password)) { // NEW-24
+      return res.status(res.errorStatus(400)).json({ success: false, message: DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE });
     }
 
     const { phoneSqlExpr, parentAccountsTableExists } = require("../services/parentAccountService");
