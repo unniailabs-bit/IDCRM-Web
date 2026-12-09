@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,82 +27,205 @@ import { useAuth } from '../hooks/useAuth';
 import { UserRole } from './routeConfig';
 import { DashboardRedirector } from './DashboardRedirector';
 
-import { AdminDashboard } from '../components/roles/admin/AdminDashboard';
-import { TrustManagement } from '../components/roles/admin/TrustManagement';
-import { TrustDetail } from '../components/roles/admin/TrustDetail';
-import { SchoolManagement as AdminSchoolManagement } from '../components/roles/admin/SchoolManagement';
-import { CreateSchool } from '../components/roles/admin/CreateSchool';
-import { EditSchool as AdminEditSchool } from '../components/roles/admin/EditSchool';
-import { SchoolDetail as AdminSchoolDetail } from '../components/roles/admin/SchoolDetail';
-import { AdminSchoolClassManagement } from '../components/roles/admin/AdminSchoolClassManagement';
-import { AdminSchoolTeacherManagement } from '../components/roles/admin/AdminSchoolTeacherManagement';
-import { CreateTrust } from '../components/roles/admin/CreateTrust';
-import { CreditManagement } from '../components/roles/admin/CreditManagement';
-import { CreditRequests } from '../components/roles/admin/CreditRequests';
-import { BillingReports } from '../components/roles/admin/BillingReports';
-import { PaymentGateway } from '../components/roles/admin/PaymentGateway';
-import { PlatformSettings } from '../components/roles/admin/PlatformSettings';
-import { ApprovalQueue } from '../components/roles/admin/ApprovalQueue';
-
-import { TrustAdminDashboard } from '../components/roles/trust-admin/TrustAdminDashboard';
-import { SchoolManagement as TrustSchoolManagement } from '../components/roles/trust-admin/SchoolManagement';
-import { TrustBilling } from '../components/roles/trust-admin/TrustBilling';
-import { CreditAllocation } from '../components/roles/trust-admin/CreditAllocation';
-import { CreditTracking } from '../components/roles/trust-admin/CreditTracking';
-import { ReportsAnalytics } from '../components/roles/trust-admin/ReportsAnalytics';
-
-import { SchoolAdminDashboard } from '../components/roles/school-admin/SchoolAdminDashboard';
-import { ClassManagement } from '../components/roles/school-admin/ClassManagement';
-import { StudentManagement } from '../components/roles/school-admin/StudentManagement';
-import { StudentDetail } from '../components/roles/school-admin/StudentDetail';
-import { TeacherManagement } from '../components/roles/school-admin/TeacherManagement';
-import { TeacherDetail } from '../components/roles/school-admin/TeacherDetail';
-import { DigitalForms } from '../components/roles/school-admin/DigitalForms';
-import { IDCardGallery } from '../components/roles/school-admin/IdCardTemplate';
-import { IDCardPreview } from '../components/roles/school-admin/IdCardPreview';
-import StudentDataSheet from '../components/roles/school-admin/StudentDataSheet';
-import IDCardManagement from '../components/roles/school-admin/IDCardManagement';
-import { SchoolSettings } from '../components/roles/school-admin/SchoolSettings';
-import { SchoolReports } from '../components/roles/school-admin/SchoolReports';
-import { SchoolCredits } from '../components/roles/school-admin/SchoolCredits';
-import { Notifications } from '../components/roles/school-admin/Notifications';
-import StudentDataView from '../components/roles/school-admin/StudentDataView';
-import StudentIdCard from '../pages/StudentIdCard';
-import { FeesModule } from '../components/roles/school-admin/FeesModule';
-import { HolidayCalendar } from '../components/roles/school-admin/HolidayCalendar';
-import { AppointmentManagement } from '../components/roles/school-admin/AppointmentManagement';
-
-import { AttendanceEditRequests } from '../components/roles/school-admin/AttendanceEditRequests';
-import { ResetStudentPassword } from '../components/roles/school-admin/ResetStudentPassword';
-
-import { TeacherDashboard } from '../components/roles/teacher/TeacherDashboard';
-import { MyClasses } from '../components/roles/teacher/MyClasses';
-import { AttendanceRegister } from '../components/roles/teacher/AttendanceRegister';
-import { StudentForms } from '../components/roles/teacher/StudentForms';
-import { PendingApprovals } from '../components/roles/teacher/PendingApprovals';
-import { ImportStudents } from '../components/roles/teacher/ImportStudent';
-import { TeacherImageUploadGrid } from '../components/roles/teacher/TeacherImageUploadGrid';
-import StudentList from '../components/roles/teacher/StudentList';
-import { ClassStudentList } from '../components/roles/teacher/ClassStudentList';
-import { EditorPage } from '../components/roles/school-admin/pages/EditorPage';
-
 import { AuthLayout } from '../layouts/AuthLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { LoginPage as Login } from '../pages/Login';
-import { TrustRegistration } from '../components/roles/trust-admin/registration/TrustRegistration';
-import { SchoolConfiguration } from '../components/roles/trust-admin/registration/TrustRegistration1';
-import { ReviewConfirm } from '../components/roles/trust-admin/registration/TrustRegistration2';
-import { TrustConfirmation } from '../components/roles/trust-admin/registration/TrustRegistration3';
-import { PublicFormPage } from '../components/public/PublicFormPage';
-import { VerifyStudent } from '../components/public/VerifyStudent';
-import { CreateSchoolTrustAdmin } from '../components/roles/trust-admin/CreateSchool';
-import { EditSchool } from '../components/roles/trust-admin/EditSchool';
-import { TrustSchoolDetail } from '../components/roles/trust-admin/SchoolDetail';
-import { TrustSchoolClassManagement } from '../components/roles/trust-admin/TrustSchoolClassManagement';
-import { TrustSchoolTeacherManagement } from '../components/roles/trust-admin/TrustSchoolTeacherManagement';
-import { TrustSchoolTeacherDetail } from '../components/roles/trust-admin/TrustSchoolTeacherDetail';
-import { InquiryList } from '../components/roles/admin/InquiryList';
-import { StudentHelpdeskTickets } from '../components/roles/school-admin/StudentHelpdeskTickets';
+
+// QA-050: pages load on demand, so the login and public parent pages no longer download every console
+const AdminDashboard = lazy(() =>
+  import('../components/roles/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const TrustManagement = lazy(() =>
+  import('../components/roles/admin/TrustManagement').then((m) => ({ default: m.TrustManagement }))
+);
+const TrustDetail = lazy(() =>
+  import('../components/roles/admin/TrustDetail').then((m) => ({ default: m.TrustDetail }))
+);
+const AdminSchoolManagement = lazy(() =>
+  import('../components/roles/admin/SchoolManagement').then((m) => ({ default: m.SchoolManagement }))
+);
+const CreateSchool = lazy(() =>
+  import('../components/roles/admin/CreateSchool').then((m) => ({ default: m.CreateSchool }))
+);
+const AdminEditSchool = lazy(() =>
+  import('../components/roles/admin/EditSchool').then((m) => ({ default: m.EditSchool }))
+);
+const AdminSchoolDetail = lazy(() =>
+  import('../components/roles/admin/SchoolDetail').then((m) => ({ default: m.SchoolDetail }))
+);
+const AdminSchoolClassManagement = lazy(() =>
+  import('../components/roles/admin/AdminSchoolClassManagement').then((m) => ({ default: m.AdminSchoolClassManagement }))
+);
+const AdminSchoolTeacherManagement = lazy(() =>
+  import('../components/roles/admin/AdminSchoolTeacherManagement').then((m) => ({ default: m.AdminSchoolTeacherManagement }))
+);
+const CreateTrust = lazy(() =>
+  import('../components/roles/admin/CreateTrust').then((m) => ({ default: m.CreateTrust }))
+);
+const CreditManagement = lazy(() =>
+  import('../components/roles/admin/CreditManagement').then((m) => ({ default: m.CreditManagement }))
+);
+const CreditRequests = lazy(() =>
+  import('../components/roles/admin/CreditRequests').then((m) => ({ default: m.CreditRequests }))
+);
+const BillingReports = lazy(() =>
+  import('../components/roles/admin/BillingReports').then((m) => ({ default: m.BillingReports }))
+);
+const PaymentGateway = lazy(() =>
+  import('../components/roles/admin/PaymentGateway').then((m) => ({ default: m.PaymentGateway }))
+);
+const PlatformSettings = lazy(() =>
+  import('../components/roles/admin/PlatformSettings').then((m) => ({ default: m.PlatformSettings }))
+);
+const ApprovalQueue = lazy(() =>
+  import('../components/roles/admin/ApprovalQueue').then((m) => ({ default: m.ApprovalQueue }))
+);
+const TrustAdminDashboard = lazy(() =>
+  import('../components/roles/trust-admin/TrustAdminDashboard').then((m) => ({ default: m.TrustAdminDashboard }))
+);
+const TrustSchoolManagement = lazy(() =>
+  import('../components/roles/trust-admin/SchoolManagement').then((m) => ({ default: m.SchoolManagement }))
+);
+const TrustBilling = lazy(() =>
+  import('../components/roles/trust-admin/TrustBilling').then((m) => ({ default: m.TrustBilling }))
+);
+const CreditAllocation = lazy(() =>
+  import('../components/roles/trust-admin/CreditAllocation').then((m) => ({ default: m.CreditAllocation }))
+);
+const CreditTracking = lazy(() =>
+  import('../components/roles/trust-admin/CreditTracking').then((m) => ({ default: m.CreditTracking }))
+);
+const ReportsAnalytics = lazy(() =>
+  import('../components/roles/trust-admin/ReportsAnalytics').then((m) => ({ default: m.ReportsAnalytics }))
+);
+const SchoolAdminDashboard = lazy(() =>
+  import('../components/roles/school-admin/SchoolAdminDashboard').then((m) => ({ default: m.SchoolAdminDashboard }))
+);
+const ClassManagement = lazy(() =>
+  import('../components/roles/school-admin/ClassManagement').then((m) => ({ default: m.ClassManagement }))
+);
+const StudentManagement = lazy(() =>
+  import('../components/roles/school-admin/StudentManagement').then((m) => ({ default: m.StudentManagement }))
+);
+const StudentDetail = lazy(() =>
+  import('../components/roles/school-admin/StudentDetail').then((m) => ({ default: m.StudentDetail }))
+);
+const TeacherManagement = lazy(() =>
+  import('../components/roles/school-admin/TeacherManagement').then((m) => ({ default: m.TeacherManagement }))
+);
+const TeacherDetail = lazy(() =>
+  import('../components/roles/school-admin/TeacherDetail').then((m) => ({ default: m.TeacherDetail }))
+);
+const DigitalForms = lazy(() =>
+  import('../components/roles/school-admin/DigitalForms').then((m) => ({ default: m.DigitalForms }))
+);
+const IDCardGallery = lazy(() =>
+  import('../components/roles/school-admin/IdCardTemplate').then((m) => ({ default: m.IDCardGallery }))
+);
+const IDCardPreview = lazy(() =>
+  import('../components/roles/school-admin/IdCardPreview').then((m) => ({ default: m.IDCardPreview }))
+);
+const StudentDataSheet = lazy(() => import('../components/roles/school-admin/StudentDataSheet'));
+const IDCardManagement = lazy(() => import('../components/roles/school-admin/IDCardManagement'));
+const SchoolSettings = lazy(() =>
+  import('../components/roles/school-admin/SchoolSettings').then((m) => ({ default: m.SchoolSettings }))
+);
+const SchoolReports = lazy(() =>
+  import('../components/roles/school-admin/SchoolReports').then((m) => ({ default: m.SchoolReports }))
+);
+const SchoolCredits = lazy(() =>
+  import('../components/roles/school-admin/SchoolCredits').then((m) => ({ default: m.SchoolCredits }))
+);
+const Notifications = lazy(() =>
+  import('../components/roles/school-admin/Notifications').then((m) => ({ default: m.Notifications }))
+);
+const StudentDataView = lazy(() => import('../components/roles/school-admin/StudentDataView'));
+const StudentIdCard = lazy(() => import('../pages/StudentIdCard'));
+const FeesModule = lazy(() =>
+  import('../components/roles/school-admin/FeesModule').then((m) => ({ default: m.FeesModule }))
+);
+const HolidayCalendar = lazy(() =>
+  import('../components/roles/school-admin/HolidayCalendar').then((m) => ({ default: m.HolidayCalendar }))
+);
+const AppointmentManagement = lazy(() =>
+  import('../components/roles/school-admin/AppointmentManagement').then((m) => ({ default: m.AppointmentManagement }))
+);
+const AttendanceEditRequests = lazy(() =>
+  import('../components/roles/school-admin/AttendanceEditRequests').then((m) => ({ default: m.AttendanceEditRequests }))
+);
+const ResetStudentPassword = lazy(() =>
+  import('../components/roles/school-admin/ResetStudentPassword').then((m) => ({ default: m.ResetStudentPassword }))
+);
+const TeacherDashboard = lazy(() =>
+  import('../components/roles/teacher/TeacherDashboard').then((m) => ({ default: m.TeacherDashboard }))
+);
+const MyClasses = lazy(() =>
+  import('../components/roles/teacher/MyClasses').then((m) => ({ default: m.MyClasses }))
+);
+const AttendanceRegister = lazy(() =>
+  import('../components/roles/teacher/AttendanceRegister').then((m) => ({ default: m.AttendanceRegister }))
+);
+const StudentForms = lazy(() =>
+  import('../components/roles/teacher/StudentForms').then((m) => ({ default: m.StudentForms }))
+);
+const PendingApprovals = lazy(() =>
+  import('../components/roles/teacher/PendingApprovals').then((m) => ({ default: m.PendingApprovals }))
+);
+const ImportStudents = lazy(() =>
+  import('../components/roles/teacher/ImportStudent').then((m) => ({ default: m.ImportStudents }))
+);
+const TeacherImageUploadGrid = lazy(() =>
+  import('../components/roles/teacher/TeacherImageUploadGrid').then((m) => ({ default: m.TeacherImageUploadGrid }))
+);
+const StudentList = lazy(() => import('../components/roles/teacher/StudentList'));
+const ClassStudentList = lazy(() =>
+  import('../components/roles/teacher/ClassStudentList').then((m) => ({ default: m.ClassStudentList }))
+);
+const EditorPage = lazy(() =>
+  import('../components/roles/school-admin/pages/EditorPage').then((m) => ({ default: m.EditorPage }))
+);
+const TrustRegistration = lazy(() =>
+  import('../components/roles/trust-admin/registration/TrustRegistration').then((m) => ({ default: m.TrustRegistration }))
+);
+const SchoolConfiguration = lazy(() =>
+  import('../components/roles/trust-admin/registration/TrustRegistration1').then((m) => ({ default: m.SchoolConfiguration }))
+);
+const ReviewConfirm = lazy(() =>
+  import('../components/roles/trust-admin/registration/TrustRegistration2').then((m) => ({ default: m.ReviewConfirm }))
+);
+const TrustConfirmation = lazy(() =>
+  import('../components/roles/trust-admin/registration/TrustRegistration3').then((m) => ({ default: m.TrustConfirmation }))
+);
+const PublicFormPage = lazy(() =>
+  import('../components/public/PublicFormPage').then((m) => ({ default: m.PublicFormPage }))
+);
+const VerifyStudent = lazy(() =>
+  import('../components/public/VerifyStudent').then((m) => ({ default: m.VerifyStudent }))
+);
+const CreateSchoolTrustAdmin = lazy(() =>
+  import('../components/roles/trust-admin/CreateSchool').then((m) => ({ default: m.CreateSchoolTrustAdmin }))
+);
+const EditSchool = lazy(() =>
+  import('../components/roles/trust-admin/EditSchool').then((m) => ({ default: m.EditSchool }))
+);
+const TrustSchoolDetail = lazy(() =>
+  import('../components/roles/trust-admin/SchoolDetail').then((m) => ({ default: m.TrustSchoolDetail }))
+);
+const TrustSchoolClassManagement = lazy(() =>
+  import('../components/roles/trust-admin/TrustSchoolClassManagement').then((m) => ({ default: m.TrustSchoolClassManagement }))
+);
+const TrustSchoolTeacherManagement = lazy(() =>
+  import('../components/roles/trust-admin/TrustSchoolTeacherManagement').then((m) => ({ default: m.TrustSchoolTeacherManagement }))
+);
+const TrustSchoolTeacherDetail = lazy(() =>
+  import('../components/roles/trust-admin/TrustSchoolTeacherDetail').then((m) => ({ default: m.TrustSchoolTeacherDetail }))
+);
+const InquiryList = lazy(() =>
+  import('../components/roles/admin/InquiryList').then((m) => ({ default: m.InquiryList }))
+);
+const StudentHelpdeskTickets = lazy(() =>
+  import('../components/roles/school-admin/StudentHelpdeskTickets').then((m) => ({ default: m.StudentHelpdeskTickets }))
+);
 
 // Define MenuItem type
 interface MenuItem {
@@ -335,6 +458,13 @@ const getMenuItems = (userRole: UserRole, t: any): MenuItem[] => {
   }
 };
 
+// QA-050: shown while a page's code downloads
+const PageLoader = () => (
+  <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-label="Loading">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-blue-600" />
+  </div>
+);
+
 // ProtectedRoute component
 const ProtectedRoute = ({
   children,
@@ -406,191 +536,201 @@ export function AppRoutes() {
   };
 
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={
-          <AuthLayout>
-            <Login />
-          </AuthLayout>
-        }
-      />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <AuthLayout>
+              <Login />
+            </AuthLayout>
+          }
+        />
 
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute
-            allowedRoles={['platform-admin', 'super-admin', 'school-admin', 'teacher']}
-          >
-            <DashboardRedirector />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/dashboard/*"
-        element={
-          <ProtectedRoute allowedRoles={['platform-admin']}>
-            <DashboardLayout
-              menuItems={getMenuItems('platform-admin', t)}
-              userRole={'platform-admin'}
-              isMobileMenuOpen={isMobileMenuOpen}
-              setIsMobileMenuOpen={setIsMobileMenuOpen}
-              showInstallPrompt={showInstallPrompt}
-              handleInstallClick={handleInstallClick}
-              handleDismissInstallPrompt={handleDismissInstallPrompt}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute
+              allowedRoles={['platform-admin', 'super-admin', 'school-admin', 'teacher']}
             >
-              <Routes>
-                <Route path="/" element={<AdminDashboard />} />
-                <Route path="/approvals" element={<ApprovalQueue />} />
-                <Route path="/trusts" element={<TrustManagement />} />
-                <Route path="/trusts/:id" element={<TrustDetail />} />
-                <Route path="/trusts/create-trust" element={<CreateTrust />} />
-                <Route path="/trusts/create-trust/:id" element={<CreateTrust />} />
-                <Route path="/schools" element={<AdminSchoolManagement />} />
-                <Route path="/schools/create-school" element={<CreateSchool />} />
-                <Route path="/schools/:id" element={<AdminSchoolDetail />} />
-                <Route path="/schools/edit-school/:id" element={<AdminEditSchool />} />
-                <Route path="/schools/:schoolId/classes" element={<AdminSchoolClassManagement />} />
-                <Route
-                  path="/schools/:schoolId/teachers"
-                  element={<AdminSchoolTeacherManagement />}
-                />
-                <Route path="/credits" element={<CreditManagement />} />
-                <Route path="/credit-requests" element={<CreditRequests />} />
-                <Route path="/billing" element={<BillingReports />} />
-                <Route path="/payments" element={<PaymentGateway />} />
-                <Route path="/settings" element={<PlatformSettings />} />
-                <Route path="/inquiries" element={<InquiryList />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+              <DashboardRedirector />
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/super-dashboard/*"
-        element={
-          <ProtectedRoute allowedRoles={['super-admin']}>
-            <DashboardLayout
-              menuItems={getMenuItems('super-admin', t)}
-              userRole={'super-admin'}
-              isMobileMenuOpen={isMobileMenuOpen}
-              setIsMobileMenuOpen={setIsMobileMenuOpen}
-              showInstallPrompt={showInstallPrompt}
-              handleInstallClick={handleInstallClick}
-              handleDismissInstallPrompt={handleDismissInstallPrompt}
-            >
-              <Routes>
-                <Route path="/" element={<TrustAdminDashboard />} />
-                <Route path="/super-schools" element={<TrustSchoolManagement />} />
-                <Route path="/schools/:id" element={<TrustSchoolDetail />} />
-                <Route path="/super-billing" element={<TrustBilling />} />
-                <Route path="/super-allocation" element={<CreditAllocation />} />
-                <Route path="/super-credits" element={<CreditTracking />} />
-                <Route path="/super-reports" element={<ReportsAnalytics />} />
-                <Route path="/add-school" element={<CreateSchoolTrustAdmin />} />
-                <Route path="/edit-school/:id" element={<EditSchool />} />
-                <Route path="/schools/:schoolId/classes" element={<TrustSchoolClassManagement />} />
-                <Route
-                  path="/schools/:schoolId/teachers"
-                  element={<TrustSchoolTeacherManagement />}
-                />
-                <Route
-                  path="/schools/:schoolId/teachers/:teacherId"
-                  element={<TrustSchoolTeacherDetail />}
-                />
-                <Route path="/trust-registration" element={<TrustRegistration />} />
-                <Route path="/trust-registration/step1" element={<SchoolConfiguration />} />
-                <Route path="/trust-registration/review" element={<ReviewConfirm />} />
-                <Route path="/trust-registration/confirm" element={<TrustConfirmation />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+        <Route
+          path="/dashboard/*"
+          element={
+            <ProtectedRoute allowedRoles={['platform-admin']}>
+              <DashboardLayout
+                menuItems={getMenuItems('platform-admin', t)}
+                userRole={'platform-admin'}
+                isMobileMenuOpen={isMobileMenuOpen}
+                setIsMobileMenuOpen={setIsMobileMenuOpen}
+                showInstallPrompt={showInstallPrompt}
+                handleInstallClick={handleInstallClick}
+                handleDismissInstallPrompt={handleDismissInstallPrompt}
+              >
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<AdminDashboard />} />
+                  <Route path="/approvals" element={<ApprovalQueue />} />
+                  <Route path="/trusts" element={<TrustManagement />} />
+                  <Route path="/trusts/:id" element={<TrustDetail />} />
+                  <Route path="/trusts/create-trust" element={<CreateTrust />} />
+                  <Route path="/trusts/create-trust/:id" element={<CreateTrust />} />
+                  <Route path="/schools" element={<AdminSchoolManagement />} />
+                  <Route path="/schools/create-school" element={<CreateSchool />} />
+                  <Route path="/schools/:id" element={<AdminSchoolDetail />} />
+                  <Route path="/schools/edit-school/:id" element={<AdminEditSchool />} />
+                  <Route path="/schools/:schoolId/classes" element={<AdminSchoolClassManagement />} />
+                  <Route
+                    path="/schools/:schoolId/teachers"
+                    element={<AdminSchoolTeacherManagement />}
+                  />
+                  <Route path="/credits" element={<CreditManagement />} />
+                  <Route path="/credit-requests" element={<CreditRequests />} />
+                  <Route path="/billing" element={<BillingReports />} />
+                  <Route path="/payments" element={<PaymentGateway />} />
+                  <Route path="/settings" element={<PlatformSettings />} />
+                  <Route path="/inquiries" element={<InquiryList />} />
+                </Routes>
+              </Suspense>
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/school-dashboard/*"
-        element={
-          <ProtectedRoute allowedRoles={['school-admin']}>
-            <DashboardLayout
-              menuItems={getMenuItems('school-admin', t)}
-              userRole={'school-admin'}
-              isMobileMenuOpen={isMobileMenuOpen}
-              setIsMobileMenuOpen={setIsMobileMenuOpen}
-              showInstallPrompt={showInstallPrompt}
-              handleInstallClick={handleInstallClick}
-              handleDismissInstallPrompt={handleDismissInstallPrompt}
-            >
-              <Routes>
-                <Route path="/" element={<SchoolAdminDashboard />} />
-                <Route path="/classes" element={<ClassManagement />} />
-                <Route path="/students" element={<StudentManagement />} />
-                <Route path="/students/:studentId" element={<StudentDetail />} />
-                <Route path="/teachers" element={<TeacherManagement />} />
-                <Route path="/teachers/:teacherId" element={<TeacherDetail />} />
-                <Route path="/digital-forms" element={<DigitalForms />} />
-                <Route path="/calendar" element={<HolidayCalendar />} />
-                <Route path="/fees" element={<FeesModule />} />
-                <Route path="/appointments" element={<AppointmentManagement />} />
-                <Route path="/student-tickets" element={<StudentHelpdeskTickets />} />
-                {/* <Route path="/school-credits" element={<SchoolCredits />} />
-                <Route path="/reports" element={<SchoolReports />} /> */}
-                <Route path="/settings" element={<SchoolSettings />} />
-                <Route path="/notifications" element={<Notifications />} />
-                <Route path="/attendance-edit-requests" element={<AttendanceEditRequests />} />
-                <Route path="/reset-password" element={<ResetStudentPassword />} />
-                <Route path="/id-template" element={<IDCardGallery />} />
-                <Route path="/id-preview" element={<IDCardPreview />} />
-                <Route path="/id-editor" element={<EditorPage />} />
-                <Route path="/student-data-sheet" element={<StudentDataSheet />} />
-                <Route path="id-card-management" element={<IDCardManagement />} />
-                <Route path="/student-data-sheet/view" element={<StudentDataView />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+        <Route
+          path="/super-dashboard/*"
+          element={
+            <ProtectedRoute allowedRoles={['super-admin']}>
+              <DashboardLayout
+                menuItems={getMenuItems('super-admin', t)}
+                userRole={'super-admin'}
+                isMobileMenuOpen={isMobileMenuOpen}
+                setIsMobileMenuOpen={setIsMobileMenuOpen}
+                showInstallPrompt={showInstallPrompt}
+                handleInstallClick={handleInstallClick}
+                handleDismissInstallPrompt={handleDismissInstallPrompt}
+              >
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<TrustAdminDashboard />} />
+                  <Route path="/super-schools" element={<TrustSchoolManagement />} />
+                  <Route path="/schools/:id" element={<TrustSchoolDetail />} />
+                  <Route path="/super-billing" element={<TrustBilling />} />
+                  <Route path="/super-allocation" element={<CreditAllocation />} />
+                  <Route path="/super-credits" element={<CreditTracking />} />
+                  <Route path="/super-reports" element={<ReportsAnalytics />} />
+                  <Route path="/add-school" element={<CreateSchoolTrustAdmin />} />
+                  <Route path="/edit-school/:id" element={<EditSchool />} />
+                  <Route path="/schools/:schoolId/classes" element={<TrustSchoolClassManagement />} />
+                  <Route
+                    path="/schools/:schoolId/teachers"
+                    element={<TrustSchoolTeacherManagement />}
+                  />
+                  <Route
+                    path="/schools/:schoolId/teachers/:teacherId"
+                    element={<TrustSchoolTeacherDetail />}
+                  />
+                  <Route path="/trust-registration" element={<TrustRegistration />} />
+                  <Route path="/trust-registration/step1" element={<SchoolConfiguration />} />
+                  <Route path="/trust-registration/review" element={<ReviewConfirm />} />
+                  <Route path="/trust-registration/confirm" element={<TrustConfirmation />} />
+                </Routes>
+              </Suspense>
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/teacher-dashboard/*"
-        element={
-          <ProtectedRoute allowedRoles={['teacher']}>
-            <DashboardLayout
-              menuItems={getMenuItems('teacher', t)}
-              userRole={'teacher'}
-              isMobileMenuOpen={isMobileMenuOpen}
-              setIsMobileMenuOpen={setIsMobileMenuOpen}
-              showInstallPrompt={showInstallPrompt}
-              handleInstallClick={handleInstallClick}
-              handleDismissInstallPrompt={handleDismissInstallPrompt}
-            >
-              <Routes>
-                <Route path="/" element={<TeacherDashboard />} />
-                <Route path="/my-classes" element={<MyClasses />} />
-                <Route path="/attendance" element={<AttendanceRegister />} />
-                <Route path="/class-students" element={<ClassStudentList />} />
-                <Route path="/student-forms" element={<StudentForms />} />
-                <Route path="/approvals" element={<PendingApprovals />} />
-                <Route path="/importstudents" element={<ImportStudents />} />
-                <Route path="/upload-images" element={<TeacherImageUploadGrid />} />
-                <Route path="/student-list" element={<StudentList />} />
-                <Route path="/reset-password" element={<ResetStudentPassword />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+        <Route
+          path="/school-dashboard/*"
+          element={
+            <ProtectedRoute allowedRoles={['school-admin']}>
+              <DashboardLayout
+                menuItems={getMenuItems('school-admin', t)}
+                userRole={'school-admin'}
+                isMobileMenuOpen={isMobileMenuOpen}
+                setIsMobileMenuOpen={setIsMobileMenuOpen}
+                showInstallPrompt={showInstallPrompt}
+                handleInstallClick={handleInstallClick}
+                handleDismissInstallPrompt={handleDismissInstallPrompt}
+              >
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<SchoolAdminDashboard />} />
+                  <Route path="/classes" element={<ClassManagement />} />
+                  <Route path="/students" element={<StudentManagement />} />
+                  <Route path="/students/:studentId" element={<StudentDetail />} />
+                  <Route path="/teachers" element={<TeacherManagement />} />
+                  <Route path="/teachers/:teacherId" element={<TeacherDetail />} />
+                  <Route path="/digital-forms" element={<DigitalForms />} />
+                  <Route path="/calendar" element={<HolidayCalendar />} />
+                  <Route path="/fees" element={<FeesModule />} />
+                  <Route path="/appointments" element={<AppointmentManagement />} />
+                  <Route path="/student-tickets" element={<StudentHelpdeskTickets />} />
+                  {/* <Route path="/school-credits" element={<SchoolCredits />} />
+                  <Route path="/reports" element={<SchoolReports />} /> */}
+                  <Route path="/settings" element={<SchoolSettings />} />
+                  <Route path="/notifications" element={<Notifications />} />
+                  <Route path="/attendance-edit-requests" element={<AttendanceEditRequests />} />
+                  <Route path="/reset-password" element={<ResetStudentPassword />} />
+                  <Route path="/id-template" element={<IDCardGallery />} />
+                  <Route path="/id-preview" element={<IDCardPreview />} />
+                  <Route path="/id-editor" element={<EditorPage />} />
+                  <Route path="/student-data-sheet" element={<StudentDataSheet />} />
+                  <Route path="id-card-management" element={<IDCardManagement />} />
+                  <Route path="/student-data-sheet/view" element={<StudentDataView />} />
+                </Routes>
+              </Suspense>
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
 
-      {/* Public Routes - No Authentication Required */}
-      {/* Student ID card page – scanned from QR on printed ID cards */}
-      <Route path="/student-id/:id" element={<StudentIdCard />} />
-      <Route path="/public-form/:token" element={<PublicFormPage />} />
-      <Route path="/verify/:token" element={<VerifyStudent />} />
+        <Route
+          path="/teacher-dashboard/*"
+          element={
+            <ProtectedRoute allowedRoles={['teacher']}>
+              <DashboardLayout
+                menuItems={getMenuItems('teacher', t)}
+                userRole={'teacher'}
+                isMobileMenuOpen={isMobileMenuOpen}
+                setIsMobileMenuOpen={setIsMobileMenuOpen}
+                showInstallPrompt={showInstallPrompt}
+                handleInstallClick={handleInstallClick}
+                handleDismissInstallPrompt={handleDismissInstallPrompt}
+              >
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  <Route path="/" element={<TeacherDashboard />} />
+                  <Route path="/my-classes" element={<MyClasses />} />
+                  <Route path="/attendance" element={<AttendanceRegister />} />
+                  <Route path="/class-students" element={<ClassStudentList />} />
+                  <Route path="/student-forms" element={<StudentForms />} />
+                  <Route path="/approvals" element={<PendingApprovals />} />
+                  <Route path="/importstudents" element={<ImportStudents />} />
+                  <Route path="/upload-images" element={<TeacherImageUploadGrid />} />
+                  <Route path="/student-list" element={<StudentList />} />
+                  <Route path="/reset-password" element={<ResetStudentPassword />} />
+                </Routes>
+              </Suspense>
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
 
-      <Route path="/unauthorized" element={<div>Unauthorized Access</div>} />
-      <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+        {/* Public Routes - No Authentication Required */}
+        {/* Student ID card page – scanned from QR on printed ID cards */}
+        <Route path="/student-id/:id" element={<StudentIdCard />} />
+        <Route path="/public-form/:token" element={<PublicFormPage />} />
+        <Route path="/verify/:token" element={<VerifyStudent />} />
+
+        <Route path="/unauthorized" element={<div>Unauthorized Access</div>} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
