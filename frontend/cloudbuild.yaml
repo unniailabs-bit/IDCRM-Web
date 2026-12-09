@@ -36,6 +36,14 @@ steps:
       - '--allow-unauthenticated'
       - '--port'
       - '80'
+      # QA-067: the settings production already runs with (read 2026-12-09), written here so a deploy or a
+      # re-created service cannot silently change them. --min-instances is chosen on the service (GCP-FIXES.md).
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--concurrency=80'
+      - '--timeout=300'
+      - '--max-instances=10'
+      - '--cpu-boost'
 
 images:
   - 'asia-south1-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_SERVICE_NAME:$_TAG'

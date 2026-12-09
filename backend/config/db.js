@@ -9,7 +9,9 @@ const sequelizeConfig = {
   dialect: 'postgres',
   logging: isProduction ? false : console.log,
   pool: {
-    max: 50,
+    // QA-067: 10 per instance (was 50). Up to 3 instances x 10 + mobile API 3 x 5 = 45 connections at most;
+    // the audit's load test used at most 3 at a time at 600 requests per second.
+    max: 10,
     min: 0,
     acquire: 30000,
     idle: 10000

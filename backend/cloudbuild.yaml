@@ -22,6 +22,20 @@ steps:
           --platform managed \
           --allow-unauthenticated \
           --port 5000 \
-          --update-secrets FIREBASE_SERVICE_ACCOUNT=shikshalaya-firebase-admin-key:latest
+          --update-secrets FIREBASE_SERVICE_ACCOUNT=shikshalaya-firebase-admin-key:latest \
+          --cpu 1 \
+          --memory 512Mi \
+          --concurrency 80 \
+          --timeout 300 \
+          --max-instances 3 \
+          --cpu-boost \
+          --set-cloudsql-instances asha-id-crm:asia-south1:idcrm-db \
+          --add-volume name=uploads,type=cloud-storage,bucket=idcrm-web \
+          --add-volume-mount volume=uploads,mount-path=/app/uploads \
+          --add-volume-mount volume=uploads,mount-path=/app/backend-school/uploads
+        # QA-067: the settings production already runs with (read 2026-12-09), written here so a deploy or a
+        # re-created service cannot silently lose them; the uploads bucket mount was only set by hand before.
+        # --min-instances is deliberately not set: it is chosen on the service (QA-AUDIT/GCP-FIXES.md) and a
+        # deploy keeps it. Database connections: pool max 10 per instance (config/db.js) x 3 instances.
     id: 'deploy-backend'
     waitFor: ['build-push-backend']
