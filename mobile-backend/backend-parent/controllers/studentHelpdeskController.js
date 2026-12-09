@@ -1,5 +1,15 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const fs = require("fs");
+
+// QA-038: limits for a parent's ticket (subject/category are VARCHAR(255) columns)
+const TICKET_LIMITS = { category: 100, subject: 255, description: 5000 };
+const TICKET_STATUS_OPEN = "open";
+
+// A request that is refused must not leave its uploaded file behind
+const dropUpload = (req) => {
+  if (req.file?.path) fs.unlink(req.file.path, () => {});
+};
 
 // ===================================
 // STUDENT → RAISE HELP DESK TICKET
@@ -9,19 +19,36 @@ exports.raiseTicket = async (req, res) => {
     const student = req.parent; // from parentAuth
 
     if (!student || !student.id || !student.school_id) {
+      dropUpload(req);
       return res.status(401).json({
         success: false,
         message: "Unauthorized: Student not found"
       });
     }
 
-    const { category, subject, description } = req.body;
+    // QA-038: text fields only, trimmed, within the column sizes
+    const fields = {};
+    for (const name of ["category", "subject", "description"]) {
+      const value = req.body?.[name];
+      fields[name] = typeof value === "string" ? value.trim() : "";
+    }
+    const { category, subject, description } = fields;
 
     if (!category || !subject || !description) {
+      dropUpload(req);
       return res.status(res.errorStatus(400)).json({
         success: false,
-        message: "Please fill in all required helpdesk fields., subject and description are required"
+        message: "Category, subject and description are required."
       });
+    }
+    for (const [name, max] of Object.entries(TICKET_LIMITS)) {
+      if (fields[name].length > max) {
+        dropUpload(req);
+        return res.status(res.errorStatus(400)).json({
+          success: false,
+          message: `The ${name} is too long (at most ${max} characters).`
+        });
+      }
     }
 
     // Optional image
@@ -32,9 +59,9 @@ exports.raiseTicket = async (req, res) => {
     await sequelize.query(
       `
       INSERT INTO helpdesk_tickets
-      (student_id, school_id, category, subject, description, attachment)
+      (student_id, school_id, category, subject, description, attachment, status)
       VALUES
-      (:student_id, :school_id, :category, :subject, :description, :attachment)
+      (:student_id, :school_id, :category, :subject, :description, :attachment, :status)
       `,
       {
         replacements: {
@@ -43,7 +70,8 @@ exports.raiseTicket = async (req, res) => {
           category,
           subject,
           description,
-          attachment
+          attachment,
+          status: TICKET_STATUS_OPEN
         },
         type: QueryTypes.INSERT
       }
@@ -55,6 +83,7 @@ exports.raiseTicket = async (req, res) => {
     });
 
   } catch (error) {
+    dropUpload(req);
     console.error("Raise Ticket Error:", error);
     return res.status(res.errorStatus(500)).json({
       success: false,
@@ -96,6 +125,7 @@ exports.getMyTickets = async (req, res) => {
 
     const result = tickets.map(ticket => ({
       ...ticket,
+      status: ticket.status || TICKET_STATUS_OPEN, // QA-038: a ticket without a status is open
       attachment: ticket.attachment ? `${baseUrl}${ticket.attachment}` : null
     }));
 

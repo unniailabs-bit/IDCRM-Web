@@ -19,7 +19,7 @@ exports.getHelpdeskTickets = async (req, res) => {
     const [tickets, countResult] = await Promise.all([
       sequelize.query(
         `SELECT ticket.id, ticket.student_id, ticket.category, ticket.subject,
-                ticket.description, ticket.attachment, ticket.status, ticket.created_at, ticket.updated_at,
+                ticket.description, ticket.attachment, COALESCE(ticket.status, 'open') AS status, ticket.created_at, ticket.updated_at,
                 TRIM(CONCAT_WS(' ', student.first_name, student.middle_name, student.last_name)) AS student_full_name,
                 COALESCE(student_class.class_name, student_division.class_name) AS class_name,
                 student_division.division_name,
