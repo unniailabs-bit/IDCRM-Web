@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   Users,
   FormInput,
-  CreditCard as PaymentIcon,
   CheckSquare,
   FileUp,
   FileText,
@@ -68,15 +67,6 @@ const CreditManagement = lazy(() =>
 const CreditRequests = lazy(() =>
   import('../components/roles/admin/CreditRequests').then((m) => ({ default: m.CreditRequests }))
 );
-const BillingReports = lazy(() =>
-  import('../components/roles/admin/BillingReports').then((m) => ({ default: m.BillingReports }))
-);
-const PaymentGateway = lazy(() =>
-  import('../components/roles/admin/PaymentGateway').then((m) => ({ default: m.PaymentGateway }))
-);
-const PlatformSettings = lazy(() =>
-  import('../components/roles/admin/PlatformSettings').then((m) => ({ default: m.PlatformSettings }))
-);
 const ApprovalQueue = lazy(() =>
   import('../components/roles/admin/ApprovalQueue').then((m) => ({ default: m.ApprovalQueue }))
 );
@@ -85,9 +75,6 @@ const TrustAdminDashboard = lazy(() =>
 );
 const TrustSchoolManagement = lazy(() =>
   import('../components/roles/trust-admin/SchoolManagement').then((m) => ({ default: m.SchoolManagement }))
-);
-const TrustBilling = lazy(() =>
-  import('../components/roles/trust-admin/TrustBilling').then((m) => ({ default: m.TrustBilling }))
 );
 const CreditAllocation = lazy(() =>
   import('../components/roles/trust-admin/CreditAllocation').then((m) => ({ default: m.CreditAllocation }))
@@ -184,18 +171,6 @@ const ClassStudentList = lazy(() =>
 const EditorPage = lazy(() =>
   import('../components/roles/school-admin/pages/EditorPage').then((m) => ({ default: m.EditorPage }))
 );
-const TrustRegistration = lazy(() =>
-  import('../components/roles/trust-admin/registration/TrustRegistration').then((m) => ({ default: m.TrustRegistration }))
-);
-const SchoolConfiguration = lazy(() =>
-  import('../components/roles/trust-admin/registration/TrustRegistration1').then((m) => ({ default: m.SchoolConfiguration }))
-);
-const ReviewConfirm = lazy(() =>
-  import('../components/roles/trust-admin/registration/TrustRegistration2').then((m) => ({ default: m.ReviewConfirm }))
-);
-const TrustConfirmation = lazy(() =>
-  import('../components/roles/trust-admin/registration/TrustRegistration3').then((m) => ({ default: m.TrustConfirmation }))
-);
 const PublicFormPage = lazy(() =>
   import('../components/public/PublicFormPage').then((m) => ({ default: m.PublicFormPage }))
 );
@@ -256,13 +231,6 @@ const getMenuItems = (userRole: UserRole, t: any): MenuItem[] => {
           icon: FileText,
           path: '/dashboard/credit-requests',
         },
-        // { id: 'billing', label: t('menu.billing'), icon: Receipt, path: '/dashboard/billing' },
-        // {
-        //   id: 'payments',
-        //   label: t('menu.payments'),
-        //   icon: PaymentIcon,
-        //   path: '/dashboard/payments',
-        // },
         {
           id: 'inquiries',
           label: t('menu.inquiries'),
@@ -284,12 +252,6 @@ const getMenuItems = (userRole: UserRole, t: any): MenuItem[] => {
           icon: GraduationCap,
           path: '/super-dashboard/super-schools',
         },
-        // {
-        //   id: 'super-billing',
-        //   label: t('menu.super-billing'),
-        //   icon: Receipt,
-        //   path: '/super-dashboard/super-billing',
-        // },
         {
           id: 'super-allocation',
           label: t('menu.super-allocation'),
@@ -307,12 +269,6 @@ const getMenuItems = (userRole: UserRole, t: any): MenuItem[] => {
         //   label: t('menu.super-reports'),
         //   icon: Receipt,
         //   path: '/super-dashboard/super-reports',
-        // },
-        // {
-        //   id: 'trust-registration',
-        //   label: t('menu.trust-registration'),
-        //   icon: FormInput,
-        //   path: '/super-dashboard/trust-registration',
         // },
       ];
     case 'school-admin':
@@ -590,10 +546,9 @@ export function AppRoutes() {
                   />
                   <Route path="/credits" element={<CreditManagement />} />
                   <Route path="/credit-requests" element={<CreditRequests />} />
-                  <Route path="/billing" element={<BillingReports />} />
-                  <Route path="/payments" element={<PaymentGateway />} />
-                  <Route path="/settings" element={<PlatformSettings />} />
                   <Route path="/inquiries" element={<InquiryList />} />
+                  {/* QA-048: unknown addresses (e.g. the removed demo pages) open the dashboard */}
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
               </Suspense>
               </DashboardLayout>
@@ -619,7 +574,6 @@ export function AppRoutes() {
                   <Route path="/" element={<TrustAdminDashboard />} />
                   <Route path="/super-schools" element={<TrustSchoolManagement />} />
                   <Route path="/schools/:id" element={<TrustSchoolDetail />} />
-                  <Route path="/super-billing" element={<TrustBilling />} />
                   <Route path="/super-allocation" element={<CreditAllocation />} />
                   <Route path="/super-credits" element={<CreditTracking />} />
                   <Route path="/super-reports" element={<ReportsAnalytics />} />
@@ -634,10 +588,8 @@ export function AppRoutes() {
                     path="/schools/:schoolId/teachers/:teacherId"
                     element={<TrustSchoolTeacherDetail />}
                   />
-                  <Route path="/trust-registration" element={<TrustRegistration />} />
-                  <Route path="/trust-registration/step1" element={<SchoolConfiguration />} />
-                  <Route path="/trust-registration/review" element={<ReviewConfirm />} />
-                  <Route path="/trust-registration/confirm" element={<TrustConfirmation />} />
+                  {/* QA-048: unknown addresses (e.g. the removed demo pages) open the dashboard */}
+                  <Route path="*" element={<Navigate to="/super-dashboard" replace />} />
                 </Routes>
               </Suspense>
               </DashboardLayout>
@@ -723,7 +675,7 @@ export function AppRoutes() {
         />
 
         {/* Public Routes - No Authentication Required */}
-        {/* Student ID card page – scanned from QR on printed ID cards */}
+        {/* Student ID card page ï¿½ scanned from QR on printed ID cards */}
         <Route path="/student-id/:id" element={<StudentIdCard />} />
         <Route path="/public-form/:token" element={<PublicFormPage />} />
         <Route path="/verify/:token" element={<VerifyStudent />} />
