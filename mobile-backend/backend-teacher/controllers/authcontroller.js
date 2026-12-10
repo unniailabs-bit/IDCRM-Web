@@ -648,11 +648,11 @@ exports.verifyOtpAndResetPassword = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const teacherId = req.teacher.id;
-    const { name, password } = req.body;
+    const { name, password, current_password } = req.body;
     let profile_pic = req.file ? req.file.path.replace(/\\/g, "/") : undefined;
 
     const [oldTeacher] = await sequelize.query(
-      `SELECT profile_pic FROM teachers WHERE id = :id`,
+      `SELECT profile_pic, password FROM teachers WHERE id = :id`,
       {
         replacements: { id: teacherId },
         type: QueryTypes.SELECT,
@@ -667,10 +667,32 @@ exports.updateProfile = async (req, res) => {
       replacements.name = name;
     }
 
+    // QA-069: a new password needs the current one. App 1.0.6 and older pre-fill the password box with the
+    // current password and send it with every profile save, so the SAME password is treated as no change
+    // (name / photo edits keep working); a DIFFERENT one without the correct current password is refused.
     if (password) {
-      const hashed = await bcrypt.hash(password, 10);
-      updates.push("password = :password");
-      replacements.password = hashed;
+      const stored = oldTeacher ? oldTeacher.password : null;
+      const unchanged = await parentAccountService.passwordMatches(String(password), stored);
+      if (!unchanged) {
+        if (!current_password) {
+          return res.status(res.errorStatus(400)).json({
+            success: false,
+            message: "Please update the app to change your password.",
+          });
+        }
+        if (!(await parentAccountService.passwordMatches(String(current_password), stored))) {
+          return res.status(res.errorStatus(403)).json({
+            success: false,
+            message: "Current password is incorrect.",
+          });
+        }
+        if (isDefaultPasswordLike(password)) { // NEW-24
+          return res.status(res.errorStatus(400)).json({ success: false, message: DEFAULT_PASSWORD_NOT_ALLOWED_MESSAGE });
+        }
+        const hashed = await bcrypt.hash(String(password), 10);
+        updates.push("password = :password");
+        replacements.password = hashed;
+      }
     }
 
     if (profile_pic) {
