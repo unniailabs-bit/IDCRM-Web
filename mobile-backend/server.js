@@ -17,6 +17,7 @@ const app = express();
 // QA-051: student photo files are on the main API (MEDIA_STORAGE_URL); saved "/uploads/..." values are sent as
 // full addresses of the main API (utils/mediaUrls.js)
 app.set("json replacer", require("./utils/mediaUrls").mediaJsonReplacer(() => process.env.MEDIA_STORAGE_URL || process.env.MAIN_BACKEND_URL));
+require("./utils/mediaUrls").warnIfLocalAddresses(["BACKEND_URL", "MEDIA_STORAGE_URL"]); // QA-063
 const { notFound, errorHandler } = require("./utils/errorHandler"); // QA-013
 
 // Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers.

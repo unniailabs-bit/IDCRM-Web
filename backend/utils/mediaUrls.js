@@ -39,4 +39,21 @@ function mediaJsonReplacer(getBase) {
 
 const uploadPath = (filename) => `/uploads/${filename}`;
 
-module.exports = { STUDENT_MEDIA_FIELDS, toPublicMediaUrl, toStoredMediaPath, mediaJsonReplacer, uploadPath };
+// QA-063: these addresses are written into saved links (student photos uploaded through the app keep the mobile
+// API's BACKEND_URL). In production they must be the services' public https addresses and must not change.
+// At start-up in production, warn (log only) when one is missing or points at this machine or a private network.
+const LOCAL_HOST = /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)/i;
+function warnIfLocalAddresses(names, env = process.env, log = console.warn) {
+  if (env.NODE_ENV !== "production") return [];
+  const bad = [];
+  for (const name of names) {
+    const v = env[name];
+    let host = "";
+    try { host = new URL(v).hostname; } catch { host = ""; }
+    if (!v || !host || LOCAL_HOST.test(host)) bad.push(`${name}=${v || "(not set)"}`);
+  }
+  if (bad.length) log(`[QA-063] address settings that saved links depend on look wrong for production: ${bad.join(", ")}`);
+  return bad;
+}
+
+module.exports = { STUDENT_MEDIA_FIELDS, toPublicMediaUrl, toStoredMediaPath, mediaJsonReplacer, uploadPath, warnIfLocalAddresses };
