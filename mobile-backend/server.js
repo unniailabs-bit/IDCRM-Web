@@ -18,6 +18,9 @@ const app = express();
 // full addresses of the main API (utils/mediaUrls.js)
 app.set("json replacer", require("./utils/mediaUrls").mediaJsonReplacer(() => process.env.MEDIA_STORAGE_URL || process.env.MAIN_BACKEND_URL));
 require("./utils/mediaUrls").warnIfLocalAddresses(["BACKEND_URL", "MEDIA_STORAGE_URL"]); // QA-063
+// QA-072: gzip text replies (JSON, HTML, CSS, JS) over 1 KB when the client accepts it; images, PDFs and video
+// are already compressed and are sent as they are (the default filter only compresses compressible types)
+app.use(require("compression")({ threshold: 1024 }));
 const { notFound, errorHandler } = require("./utils/errorHandler"); // QA-013
 
 // Trust proxy for correct protocol detection (HTTP/HTTPS) behind load balancers.

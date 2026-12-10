@@ -59,6 +59,9 @@ const app = express();
 // QA-051: student photo fields saved as "/uploads/..." are sent as full addresses (utils/mediaUrls.js)
 app.set('json replacer', require('./utils/mediaUrls').mediaJsonReplacer(() => process.env.BACKEND_URL));
 require('./utils/mediaUrls').warnIfLocalAddresses(['BACKEND_URL']); // QA-063
+// QA-072: gzip text replies (JSON, HTML, CSS, JS) over 1 KB when the client accepts it; images, PDFs and video
+// are already compressed and are sent as they are (the default filter only compresses compressible types)
+app.use(require('compression')({ threshold: 1024 }));
 const { notFound, errorHandler, clientError } = require('./utils/errorHandler'); // QA-013
 // QA-061: behind Cloud Run, trust exactly one proxy hop so req.ip is the real client address
 // (with no setting every user looked like the same address; "true" would let clients fake it)

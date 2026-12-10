@@ -33,7 +33,10 @@ function serveUpload(roots) {
           // no CSP on PDFs: it can stop the browser's built-in PDF viewer, and a PDF cannot run page scripts
           if (path.extname(abs).toLowerCase() !== ".pdf") res.set("Content-Security-Policy", CSP);
           if (!INLINE.has(path.extname(abs).toLowerCase())) res.attachment(path.basename(abs));
-          return res.sendFile(abs);
+          // QA-072: every upload gets a new, unique file name (time stamp), so a file never changes: clients may keep it
+          // for 30 days without asking again. "private": only the user's own browser/app, not shared caches.
+          res.set("Cache-Control", "private, max-age=2592000, immutable");
+          return res.sendFile(abs, { cacheControl: false });
         }
       }
     }
