@@ -1,4 +1,5 @@
 import axiosInstance from '@/api/axiosInstance';
+import { newUuid } from '@/utils/uuid'; // QA-049
 import { CARD_WIDTH_MM, CARD_HEIGHT_MM, DEFAULT_CARD_GAP_MM, getPageLayout } from './utils';
 
 // ID card templates live on the server (per school) so they follow the user across
@@ -100,7 +101,7 @@ const migrateLegacyTemplates = async (serverTemplates) => {
   let allOk = true;
 
   for (const t of legacy) {
-    const id = UUID_RE.test(t.id || '') ? t.id : crypto.randomUUID();
+    const id = UUID_RE.test(t.id || '') ? t.id : newUuid();
     if (known.has(id)) continue;
     try {
       uploaded.push(

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FilePlus, Trash2, FolderOpen, X, Check, Edit2, Loader2 } from 'lucide-react';
 import { loadTemplates, saveTemplateRemote, deleteTemplateRemote, normalizeTemplate } from '../templateStorage';
+import { newUuid } from '@/utils/uuid'; // QA-049
 
 export const TemplateManager = ({
   isOpen,
@@ -81,7 +82,7 @@ export const TemplateManager = ({
     try {
       const saved = await saveTemplateRemote(
         normalizeTemplate({
-          id: crypto.randomUUID(),
+          id: newUuid(),
           name: name.trim(),
           elements: [],
           orientation: 'horizontal',

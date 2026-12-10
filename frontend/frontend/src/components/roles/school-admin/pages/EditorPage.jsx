@@ -37,6 +37,7 @@ import { translateBatch } from '../../../../utils/translationService'; // Import
 import { defaultTemplate } from '../consts/defaultTemplate';
 import { useAuth } from '@/hooks/useAuth';
 import axiosInstance from '@/api/axiosInstance';
+import { newUuid } from '@/utils/uuid'; // QA-049
 
 const generateMockStudents = (schoolData) => Array.from({ length: 25 }).map((_, i) => ({
   id: i + 1,
@@ -291,7 +292,7 @@ export const EditorPage = () => {
       const initial = normalizeTemplate(
         chosen || {
           ...defaultTemplate,
-          id: crypto.randomUUID(),
+          id: newUuid(),
           name: t('editor.defaultTemplate'),
           lastModified: Date.now(),
         }
@@ -319,7 +320,7 @@ export const EditorPage = () => {
     setIsSaving(true);
     try {
       const current = getCurrentTemplate();
-      const saved = await saveTemplateRemote({ ...current, id: current.id || crypto.randomUUID() });
+      const saved = await saveTemplateRemote({ ...current, id: current.id || newUuid() });
 
       // Only take server-assigned fields so edits made while saving aren't overwritten
       setTemplate((prev) => ({ ...prev, id: saved.id, lastModified: saved.lastModified }));
@@ -341,7 +342,7 @@ export const EditorPage = () => {
 
   const addElement = (tool) => {
     const newElement = {
-      id: crypto.randomUUID(),
+      id: newUuid(),
       type: tool.type,
       subType: tool.subType,
       x: 10,
@@ -420,7 +421,7 @@ export const EditorPage = () => {
 
     const newEl = {
       ...el,
-      id: crypto.randomUUID(),
+      id: newUuid(),
       x: el.x + 2,
       y: el.y + 2,
       style: { ...el.style, zIndex: template.elements.length + 1 },
@@ -480,7 +481,7 @@ export const EditorPage = () => {
             elements: json.elements,
             orientation: json.orientation || 'horizontal',
             name: newName || defaultName,
-            id: crypto.randomUUID(), // Always new ID for import to simplify
+            id: newUuid(), // Always new ID for import to simplify
             lastModified: Date.now(),
           });
 
