@@ -286,25 +286,27 @@ exports.submitFormViaLink = async (req, res) => {
     // -----------------------------
     // Handle photo uploads (Multiple files)
     // -----------------------------
-    const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    // QA-051: saved as "/uploads/<file>" (no server address); replies still show full addresses
+    const { uploadPath, toStoredMediaPath } = require('../../utils/mediaUrls');
+    const ownUrl = process.env.BACKEND_URL;
 
-    let photoPath = photo || null;
-    let fatherPhotoPath = father_photo || null;
-    let motherPhotoPath = mother_photo || null;
-    let guardianPhotoPath = guardian_photo || null;
+    let photoPath = toStoredMediaPath(photo, ownUrl) || null;
+    let fatherPhotoPath = toStoredMediaPath(father_photo, ownUrl) || null;
+    let motherPhotoPath = toStoredMediaPath(mother_photo, ownUrl) || null;
+    let guardianPhotoPath = toStoredMediaPath(guardian_photo, ownUrl) || null;
 
     if (req.files) {
       if (req.files.photo) {
-        photoPath = `${backendUrl}/uploads/${req.files.photo[0].filename}`;
+        photoPath = uploadPath(req.files.photo[0].filename);
       }
       if (req.files.father_photo) {
-        fatherPhotoPath = `${backendUrl}/uploads/${req.files.father_photo[0].filename}`;
+        fatherPhotoPath = uploadPath(req.files.father_photo[0].filename);
       }
       if (req.files.mother_photo) {
-        motherPhotoPath = `${backendUrl}/uploads/${req.files.mother_photo[0].filename}`;
+        motherPhotoPath = uploadPath(req.files.mother_photo[0].filename);
       }
       if (req.files.guardian_photo) {
-        guardianPhotoPath = `${backendUrl}/uploads/${req.files.guardian_photo[0].filename}`;
+        guardianPhotoPath = uploadPath(req.files.guardian_photo[0].filename);
       }
     }
 

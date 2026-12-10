@@ -325,22 +325,11 @@ const updateStudentForm = async (req, res) => {
     // -----------------------------
     // Handle photo uploads (If any)
     // -----------------------------
-    const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    // QA-051: saved as "/uploads/<file>" (no server address); replies still show full addresses
+    const { uploadPath, toStoredMediaPath, STUDENT_MEDIA_FIELDS } = require('../../utils/mediaUrls');
     if (req.files) {
-      if (req.files.photo) {
-        finalUpdateData.photo = `${backendUrl}/uploads/${req.files.photo[0].filename}`;
-      }
-      if (req.files.father_photo) {
-        finalUpdateData.father_photo = `${backendUrl}/uploads/${req.files.father_photo[0].filename}`;
-      }
-      if (req.files.mother_photo) {
-        finalUpdateData.mother_photo = `${backendUrl}/uploads/${req.files.mother_photo[0].filename}`;
-      }
-      if (req.files.guardian_photo) {
-        finalUpdateData.guardian_photo = `${backendUrl}/uploads/${req.files.guardian_photo[0].filename}`;
-      }
-      if (req.files.student_signature) {
-        finalUpdateData.student_signature = `${backendUrl}/uploads/${req.files.student_signature[0].filename}`;
+      for (const field of STUDENT_MEDIA_FIELDS) {
+        if (req.files[field]) finalUpdateData[field] = uploadPath(req.files[field][0].filename);
       }
     }
 
@@ -368,6 +357,9 @@ const updateStudentForm = async (req, res) => {
             value = null;
           }
         }
+
+        // QA-051: a photo address of this server sent back unchanged is saved as "/uploads/<file>"
+        if (STUDENT_MEDIA_FIELDS.has(dbKey)) value = toStoredMediaPath(value, process.env.BACKEND_URL);
 
         finalUpdateData[dbKey] = value;
       }

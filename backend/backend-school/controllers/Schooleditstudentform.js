@@ -180,6 +180,7 @@ const updateStudentFormSchool = async (req, res) => {
 
     if (!form.length) return res.status(404).json({ success: false, message: "Form not found" });
 
+    const { toStoredMediaPath, STUDENT_MEDIA_FIELDS } = require('../../utils/mediaUrls'); // QA-051
     const allowedFields = [
       'first_name', 'middle_name', 'last_name', 'dob', 'gender', 'blood_group', 'photo',
       'father_name', 'mother_name', 'street_address', 'city', 'state', 'pin_code', 'emergency_contact',
@@ -205,6 +206,9 @@ const updateStudentFormSchool = async (req, res) => {
             console.warn("Date parsing failed for:", value);
           }
         }
+
+        // QA-051: a photo address of this server sent back unchanged is saved as "/uploads/<file>"
+        if (STUDENT_MEDIA_FIELDS.has(key)) value = toStoredMediaPath(value, process.env.BACKEND_URL);
 
         finalUpdateData[key] = value;
       }

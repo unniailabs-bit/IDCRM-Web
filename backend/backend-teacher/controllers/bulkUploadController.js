@@ -28,7 +28,6 @@ const bulkUploadPhotos = async (req, res) => {
             return res.status(404).json({ success: false, message: "Teacher not found" });
         }
 
-        const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
         const { class_id, division_id } = req.body;
         const uploadsDir = path.join(__dirname, '../../uploads');
 
@@ -125,7 +124,7 @@ const bulkUploadPhotos = async (req, res) => {
 
                     const uniqueFilename = `extracted-${Date.now()}-${originalName}`;
                     const targetPath = path.join(uploadsDir, uniqueFilename);
-                    const photoUrl = `${backendUrl}/uploads/${uniqueFilename}`;
+                    const photoUrl = `/uploads/${uniqueFilename}`; // QA-051: no server address
 
                     try {
                         zip.extractEntryTo(entry, uploadsDir, false, true);
@@ -201,7 +200,6 @@ const bulkUploadSignatures = async (req, res) => {
             return res.status(404).json({ success: false, message: "Teacher not found" });
         }
 
-        const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
         const { class_id, division_id } = req.body;
         const uploadsDir = path.join(__dirname, '../../uploads');
 
@@ -290,7 +288,7 @@ const bulkUploadSignatures = async (req, res) => {
 
                     const uniqueFilename = `signature-${Date.now()}-${originalName}`;
                     const targetPath = path.join(uploadsDir, uniqueFilename);
-                    const signatureUrl = `${backendUrl}/uploads/${uniqueFilename}`;
+                    const signatureUrl = `/uploads/${uniqueFilename}`; // QA-051: no server address
 
                     try {
                         zip.extractEntryTo(entry, uploadsDir, false, true);

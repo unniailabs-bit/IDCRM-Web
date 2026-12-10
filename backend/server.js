@@ -56,6 +56,8 @@ const attendanceEditRequestsRoutes = require('./backend-school/routes/attendance
 const resetPasswordRoutes = require('./backend-school/routes/resetPasswordRoutes');
 // ------------------- App Setup -------------------
 const app = express();
+// QA-051: student photo fields saved as "/uploads/..." are sent as full addresses (utils/mediaUrls.js)
+app.set('json replacer', require('./utils/mediaUrls').mediaJsonReplacer(() => process.env.BACKEND_URL));
 const { notFound, errorHandler, clientError } = require('./utils/errorHandler'); // QA-013
 // QA-061: behind Cloud Run, trust exactly one proxy hop so req.ip is the real client address
 // (with no setting every user looked like the same address; "true" would let clients fake it)

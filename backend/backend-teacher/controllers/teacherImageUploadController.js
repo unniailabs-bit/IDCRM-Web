@@ -94,7 +94,7 @@ exports.uploadStudentPhoto = async (req, res) => {
        WHERE id = :id`,
       {
         replacements: {
-          photo: fullPhotoUrl,
+          photo: photoUrl, // QA-051: saved without the server address; the reply below keeps the full address
           id: student_form_id,
         },
         type: QueryTypes.UPDATE,
