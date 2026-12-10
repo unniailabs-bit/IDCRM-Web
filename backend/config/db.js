@@ -1,5 +1,14 @@
 const { Sequelize } = require('sequelize');
+const pg = require('pg');
 require('dotenv').config();
+
+// QA-007: pg returns BIGINT (int8, OID 20; teachers.id, every teacher_id, COUNT(*)) as strings by default,
+// so the API mixed "id":"4" with numeric ids. Same rule as the mobile API: a number when it is exact,
+// otherwise the string (nothing here comes near 2^53).
+pg.types.setTypeParser(20, (value) => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) ? n : value;
+});
 
 // Cloud SQL connection configuration
 const isCloudSQL = process.env.DB_HOST && process.env.DB_HOST.startsWith('/cloudsql/');
