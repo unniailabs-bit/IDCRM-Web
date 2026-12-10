@@ -1,3 +1,6 @@
+// QA-030: also here, for scripts that load the database without server.js (see server.js).
+process.env.TZ = 'UTC';
+
 const { Sequelize } = require('sequelize');
 const pg = require('pg');
 require('dotenv').config();

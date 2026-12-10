@@ -1,3 +1,8 @@
+// QA-030: created_at/updated_at are TIMESTAMP WITHOUT TIME ZONE and are read in this process's time zone.
+// Production (Cloud Run) runs in UTC; fix the process to UTC so a server started anywhere else (e.g. a laptop
+// in India time) returns the same times. Keep this the first line, before anything uses dates.
+process.env.TZ = 'UTC';
+
 // ------------------- Imports -------------------
 const express = require('express');
 const cors = require('cors');
