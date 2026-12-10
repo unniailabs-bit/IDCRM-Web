@@ -373,6 +373,11 @@ exports.getParentDashboard = async (req, res) => {
       profilePic = `${mainBackendUrl}${profilePic}`;
     }
 
+    // QA-021: parents can log in before the school approves the form; tell the app so it can show
+    // "Awaiting school approval" instead of "Active" (the ID card only exists once it is approved).
+    const formStatus = String(data.status || "").trim().toLowerCase();
+    const approvalStatus = formStatus === "approved" ? "approved" : formStatus === "rejected" ? "rejected" : "pending";
+
     return res.json({
       success: true,
       message: `Welcome ${data.first_name} ${data.last_name}`,
@@ -384,6 +389,8 @@ exports.getParentDashboard = async (req, res) => {
           class_name: data.class_name,
           division_name: data.division_name,
           profile_pic: profilePic,
+          status: data.status || null,
+          approval_status: approvalStatus,
         },
         father: {
           name: data.father_name,
