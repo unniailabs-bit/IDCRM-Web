@@ -1,5 +1,7 @@
 # Stage 1: Builder
-FROM node:20-alpine AS builder
+# QA-068: exact base image (the image node:20-alpine pointed to on 2026-12-10), so a rebuild cannot silently change it.
+# Node 20 is past its end of life (April 2026): moving to a newer Node is NEW-27.
+FROM node:20.20.2-alpine3.23@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS builder
 
 WORKDIR /app
 
@@ -20,7 +22,9 @@ COPY . .
 RUN node scripts/check-deps.js server.js
 
 # Stage 2: Production
-FROM node:20-alpine
+# QA-068: exact base image (the image node:20-alpine pointed to on 2026-12-10), so a rebuild cannot silently change it.
+# Node 20 is past its end of life (April 2026): moving to a newer Node is NEW-27.
+FROM node:20.20.2-alpine3.23@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
 
 WORKDIR /app
 
