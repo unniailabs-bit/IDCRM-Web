@@ -1,7 +1,7 @@
 # Use an official Node.js runtime as the base image
-# QA-068: exact base image (the image node:20-alpine pointed to on 2026-12-10), so a rebuild cannot silently change it.
-# Node 20 is past its end of life (April 2026): moving to a newer Node is NEW-27.
-FROM node:20.20.2-alpine3.23@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+# QA-068: exact base image, so a rebuild cannot silently change it.
+# NEW-27: Node 26 LTS (security fixes until April 2029); the image node:26-alpine pointed to on 2026-12-11.
+FROM node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 
 # Set the working directory in the container
 WORKDIR /app
