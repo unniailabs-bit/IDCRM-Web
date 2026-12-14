@@ -1,4 +1,5 @@
 ﻿const sequelize = require("../../config/db");
+const { INDIA_TODAY_SQL } = require("../../utils/indiaTime"); // NEW-16: auto-delete dates are India dates
 const { QueryTypes } = require("sequelize");
 const { sendPushToClass } = require("../../utils/pushNotification");
 const { isValidAutoDeleteDate } = require("../../utils/autoDeleteDate");
@@ -167,7 +168,7 @@ exports.getEventGallery = async (req, res) => {
       WHERE e.created_by_teacher_id = :teacher_id
         AND e.school_id = :school_id
         AND e.is_active = true
-        AND (e.auto_delete_at IS NULL OR e.auto_delete_at >= CURRENT_DATE)
+        AND (e.auto_delete_at IS NULL OR e.auto_delete_at >= ${INDIA_TODAY_SQL})
       ORDER BY e.event_date DESC, g.id ASC
       `,
       {

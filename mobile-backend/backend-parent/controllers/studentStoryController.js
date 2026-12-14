@@ -1,4 +1,5 @@
 ﻿const sequelize = require("../../config/db");
+const { INDIA_TODAY_SQL } = require("../../utils/indiaTime"); // NEW-16: auto-delete dates are India dates
 const { QueryTypes } = require("sequelize");
 const { cleanupExpiredUploads } = require("../../utils/autoDeleteCleanup");
 
@@ -30,7 +31,7 @@ exports.getStudentStories = async (req, res) => {
             WHERE class_id = :class_id
               AND division_id = :division_id
                             AND (
-                                auto_delete_at >= CURRENT_DATE
+                                auto_delete_at >= ${INDIA_TODAY_SQL}
                                 OR (auto_delete_at IS NULL AND created_at >= NOW() - INTERVAL '24 hours')
                             )
             ORDER BY created_at DESC

@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { QueryTypes } = require("sequelize");
+const { INDIA_TODAY_SQL } = require("./indiaTime"); // NEW-16: auto-delete dates are India dates
 const sequelize = require("../config/db");
 
 function getStoredFilePaths(url) {
@@ -22,26 +23,26 @@ async function cleanupExpiredUploads() {
     `SELECT p.photo_url
      FROM event_gallery_photos p
      JOIN events e ON e.id = p.event_id
-    WHERE e.auto_delete_at < CURRENT_DATE`,
+    WHERE e.auto_delete_at < ${INDIA_TODAY_SQL}`,
     { type: QueryTypes.SELECT }
   );
   const storyFiles = await sequelize.query(
     `SELECT media_url
      FROM teacher_stories
-    WHERE auto_delete_at < CURRENT_DATE AND media_url IS NOT NULL`,
+    WHERE auto_delete_at < ${INDIA_TODAY_SQL} AND media_url IS NOT NULL`,
     { type: QueryTypes.SELECT }
   );
 
   await sequelize.query(
     `DELETE FROM event_gallery_photos
-    WHERE event_id IN (SELECT id FROM events WHERE auto_delete_at < CURRENT_DATE)`
+    WHERE event_id IN (SELECT id FROM events WHERE auto_delete_at < ${INDIA_TODAY_SQL})`
   );
   const deletedEvents = await sequelize.query(
-    `DELETE FROM events WHERE auto_delete_at < CURRENT_DATE RETURNING id`,
+    `DELETE FROM events WHERE auto_delete_at < ${INDIA_TODAY_SQL} RETURNING id`,
     { type: QueryTypes.SELECT }
   );
   const deletedStories = await sequelize.query(
-    `DELETE FROM teacher_stories WHERE auto_delete_at < CURRENT_DATE RETURNING id`,
+    `DELETE FROM teacher_stories WHERE auto_delete_at < ${INDIA_TODAY_SQL} RETURNING id`,
     { type: QueryTypes.SELECT }
   );
 
