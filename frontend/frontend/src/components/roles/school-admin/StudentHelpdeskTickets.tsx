@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Table,
     TableBody,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/table';
 
 const PAGE_SIZE = 10;
+const REPLY_MAX = 2000; // NEW-17: same limit as the server
 
 export function StudentHelpdeskTickets() {
     const [tickets, setTickets] = useState<HelpdeskTicket[]>([]);
@@ -33,6 +35,12 @@ export function StudentHelpdeskTickets() {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedTicket, setSelectedTicket] = useState<HelpdeskTicket | null>(null);
     const [closingTicket, setClosingTicket] = useState(false);
+    const [replyText, setReplyText] = useState('');
+
+    // NEW-17: a fresh, empty reply box for every ticket opened
+    useEffect(() => {
+        setReplyText('');
+    }, [selectedTicket?.id]);
 
     const fetchTickets = async () => {
         setLoading(true);
@@ -82,20 +90,25 @@ export function StudentHelpdeskTickets() {
 
         setClosingTicket(true);
         try {
-            const response = await helpdeskTicketService.closeTicket(selectedTicket.id);
+            const response = await helpdeskTicketService.closeTicket(selectedTicket.id, replyText.trim());
             if (!response.success) {
                 throw new Error('The ticket service returned an unsuccessful response.');
             }
 
-            const closedTicket = { ...selectedTicket, status: response.data.status };
+            const closedTicket = {
+                ...selectedTicket,
+                status: response.data.status,
+                school_reply: response.data.school_reply,
+                replied_at: response.data.replied_at,
+            };
             setTickets(currentTickets => currentTickets.map(ticket =>
                 ticket.id === selectedTicket.id ? closedTicket : ticket
             ));
             setSelectedTicket(closedTicket);
-            toast.success('Ticket closed.');
-        } catch (error) {
+            toast.success(response.data.school_reply ? 'Ticket closed. The parent can see your reply in the app.' : 'Ticket closed.');
+        } catch (error: any) {
             console.error('Failed to close student ticket:', error);
-            toast.error('Failed to close the ticket. Please try again.');
+            toast.error(error?.response?.data?.message || 'Failed to close the ticket. Please try again.');
         } finally {
             setClosingTicket(false);
         }
@@ -322,16 +335,47 @@ export function StudentHelpdeskTickets() {
                                     </a>
                                 )}
 
-                                {selectedTicket.status?.toLowerCase() !== 'closed' && (
-                                    <div className="flex justify-end border-t pt-5">
-                                        <Button onClick={closeTicket} disabled={closingTicket}>
-                                            {closingTicket ? (
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            ) : (
-                                                <Check className="mr-2 h-4 w-4" />
+                                {selectedTicket.status?.toLowerCase() === 'closed' && selectedTicket.school_reply && (
+                                    <section aria-labelledby="ticket-school-reply" className="space-y-3">
+                                        <h3 id="ticket-school-reply" className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                            School reply
+                                            {selectedTicket.replied_at && (
+                                                <span className="ml-2 font-normal normal-case tracking-normal text-slate-400">
+                                                    {formatDate(selectedTicket.replied_at)}
+                                                </span>
                                             )}
-                                            Close ticket
-                                        </Button>
+                                        </h3>
+                                        <div className="whitespace-pre-wrap break-words rounded-xl border border-green-100 bg-green-50/60 p-5 text-base leading-7 text-slate-700">
+                                            {selectedTicket.school_reply}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {selectedTicket.status?.toLowerCase() !== 'closed' && (
+                                    <div className="space-y-3 border-t pt-5">
+                                        <label htmlFor="ticket-reply" className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                            Reply to the parent (optional)
+                                        </label>
+                                        <Textarea
+                                            id="ticket-reply"
+                                            value={replyText}
+                                            onChange={event => setReplyText(event.target.value)}
+                                            maxLength={REPLY_MAX}
+                                            rows={4}
+                                            placeholder="Write the answer the parent will see in the app with this ticket."
+                                            disabled={closingTicket}
+                                        />
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-xs text-slate-400">{replyText.length}/{REPLY_MAX}</span>
+                                            <Button onClick={closeTicket} disabled={closingTicket}>
+                                                {closingTicket ? (
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                ) : (
+                                                    <Check className="mr-2 h-4 w-4" />
+                                                )}
+                                                {replyText.trim() ? 'Send reply and close' : 'Close ticket'}
+                                            </Button>
+                                        </div>
                                     </div>
                                 )}
                             </div>

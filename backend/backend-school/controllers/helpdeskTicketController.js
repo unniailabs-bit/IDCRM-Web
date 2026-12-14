@@ -1,6 +1,9 @@
 const sequelize = require('../../config/db');
 const { QueryTypes } = require('sequelize');
 
+// NEW-17: the school can answer the parent when it closes a ticket (optional, plain text).
+const REPLY_MAX = 2000;
+
 exports.getHelpdeskTickets = async (req, res) => {
   try {
     const schoolId = Number(req.user?.school_id);
@@ -20,6 +23,7 @@ exports.getHelpdeskTickets = async (req, res) => {
       sequelize.query(
         `SELECT ticket.id, ticket.student_id, ticket.category, ticket.subject,
                 ticket.description, ticket.attachment, COALESCE(ticket.status, 'open') AS status, ticket.created_at, ticket.updated_at,
+                ticket.school_reply, ticket.replied_at,
                 TRIM(CONCAT_WS(' ', student.first_name, student.middle_name, student.last_name)) AS student_full_name,
                 COALESCE(student_class.class_name, student_division.class_name) AS class_name,
                 student_division.division_name,
@@ -90,11 +94,23 @@ exports.closeHelpdeskTicket = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid school or ticket ID.' });
     }
 
+    const rawReply = req.body?.reply;
+    if (rawReply !== undefined && rawReply !== null && typeof rawReply !== 'string') {
+      return res.status(400).json({ success: false, message: 'The reply must be text.' });
+    }
+    const reply = typeof rawReply === 'string' ? rawReply.trim() : '';
+    if (reply.length > REPLY_MAX) {
+      return res.status(400).json({ success: false, message: `The reply is too long (at most ${REPLY_MAX} characters).` });
+    }
+
     const updatedTickets = await sequelize.query(
       `UPDATE helpdesk_tickets AS ticket
-       SET status = 'closed', updated_at = NOW()
+       SET status = 'closed', updated_at = NOW(),
+           school_reply = :reply,
+           replied_at = CASE WHEN :reply IS NULL THEN NULL ELSE NOW() END
        WHERE ticket.id = :ticket_id
          AND ticket.school_id = :school_id
+         AND COALESCE(ticket.status, 'open') <> 'closed'
          AND EXISTS (
            SELECT 1
            FROM student_forms AS student
@@ -102,14 +118,24 @@ exports.closeHelpdeskTicket = async (req, res) => {
              AND student.school_id = :school_id
              AND student.school_id = ticket.school_id
          )
-       RETURNING id, status`,
+       RETURNING id, status, school_reply, replied_at`,
       {
-        replacements: { ticket_id: ticketId, school_id: schoolId },
+        replacements: { ticket_id: ticketId, school_id: schoolId, reply: reply || null },
         type: QueryTypes.SELECT
       }
     );
 
     if (updatedTickets.length === 0) {
+      // NEW-17: a ticket that is already closed keeps its reply (no second close over it)
+      const [existing] = await sequelize.query(
+        `SELECT ticket.id FROM helpdesk_tickets AS ticket
+         JOIN student_forms AS student ON student.id = ticket.student_id AND student.school_id = :school_id
+         WHERE ticket.id = :ticket_id AND ticket.school_id = :school_id`,
+        { replacements: { ticket_id: ticketId, school_id: schoolId }, type: QueryTypes.SELECT }
+      );
+      if (existing) {
+        return res.status(409).json({ success: false, message: 'This ticket is already closed.' });
+      }
       return res.status(404).json({ success: false, message: 'Ticket not found for this school.' });
     }
 

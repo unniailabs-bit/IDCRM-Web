@@ -14,6 +14,9 @@ export interface HelpdeskTicket {
     status: string | null;
     created_at: string;
     updated_at: string;
+    // NEW-17: the school's answer, saved when the ticket was closed
+    school_reply?: string | null;
+    replied_at?: string | null;
 }
 
 export interface HelpdeskTicketsResponse {
@@ -32,6 +35,8 @@ export interface CloseHelpdeskTicketResponse {
     data: {
         id: number | string;
         status: string;
+        school_reply: string | null;
+        replied_at: string | null;
     };
 }
 
@@ -42,8 +47,8 @@ export const helpdeskTicketService = {
         });
         return response.data;
     },
-    closeTicket: async (id: number | string): Promise<CloseHelpdeskTicketResponse> => {
-        const response = await axiosInstance.patch(`/api/school/helpdesk-tickets/${id}/close`);
+    closeTicket: async (id: number | string, reply?: string): Promise<CloseHelpdeskTicketResponse> => {
+        const response = await axiosInstance.patch(`/api/school/helpdesk-tickets/${id}/close`, { reply: reply ?? '' });
         return response.data;
     },
 };
