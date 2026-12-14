@@ -1,6 +1,7 @@
 const { QueryTypes } = require('sequelize');
 const { classKey } = require('../../utils/sortKeys');
 const sequelize = require('../../config/db');
+const { indiaParts, indiaMidnight } = require('../../utils/indiaTime');
 
 // ---------------- Get School Dashboard Overview ----------------
 const getSchoolDashboardOverview = async (req, res) => {
@@ -21,12 +22,9 @@ const getSchoolDashboardOverview = async (req, res) => {
     );
 
     // Get new admissions for current academic year (April-March)
-    const now = new Date();
-    const currentMonth = now.getMonth(); // 0-indexed
-    const currentYear = now.getFullYear();
-    const academicYearStart = currentMonth >= 3
-      ? `${currentYear}-04-01`
-      : `${currentYear - 1}-04-01`;
+    // NEW-16: the year starts on 1 April at midnight India time (was 05:30, the UTC midnight)
+    const today = indiaParts();
+    const academicYearStart = indiaMidnight(today.month >= 4 ? today.year : today.year - 1, 4, 1);
     const newAdmissions = await sequelize.query(
       `SELECT COUNT(*) as count 
        FROM student_forms 
@@ -164,9 +162,9 @@ const getQuickStats = async (req, res) => {
     );
 
     // Get IDs completed this week
-    const weekStart = new Date();
-    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-    weekStart.setHours(0, 0, 0, 0);
+    // NEW-16: the week starts on Sunday at midnight India time (was 05:30, the UTC midnight)
+    const today = indiaParts();
+    const weekStart = indiaMidnight(today.year, today.month, today.day - today.weekday);
 
     const completedThisWeek = await sequelize.query(
       `SELECT COUNT(*) as count 
