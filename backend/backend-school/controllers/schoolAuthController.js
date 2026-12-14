@@ -7,47 +7,11 @@ const { maskEmail } = require('../../utils/logMask');
 
 // ---------------- School Login ----------------
 const loginSchool = async (req, res) => {
-  // #region agent log
-  fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      location:'schoolAuthController.js:7',
-      message:'loginSchool entry',
-      data:{
-        hasBody:!!req.body,
-        email:req.body?.email?'present':'missing',
-        password:req.body?.password?'present':'missing'
-      },
-      timestamp:Date.now(),
-      sessionId:'debug-session',
-      runId:'run1',
-      hypothesisId:'D'
-    })
-  }).catch(()=>{});
-  // #endregion
-
   try {
     const { email, password } = req.body;
 
     // --- Validation ---
     if (!email || !password) {
-      // #region agent log
-      fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          location:'schoolAuthController.js:12',
-          message:'validation failed',
-          data:{ hasEmail:!!email, hasPassword:!!password },
-          timestamp:Date.now(),
-          sessionId:'debug-session',
-          runId:'run1',
-          hypothesisId:'D'
-        })
-      }).catch(()=>{});
-      // #endregion
-
       return res.status(400).json({
         success: false,
         message: 'Email and password are required',
@@ -69,49 +33,10 @@ const loginSchool = async (req, res) => {
       LIMIT 1;
     `;
 
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        location:'schoolAuthController.js:26',
-        message:'before db query',
-        data:{
-          email,
-          dbConnected:!!sequelize,
-          hasSequelize:typeof sequelize !== 'undefined'
-        },
-        timestamp:Date.now(),
-        sessionId:'debug-session',
-        runId:'run1',
-        hypothesisId:'A'
-      })
-    }).catch(()=>{});
-    // #endregion
-
     const schools = await sequelize.query(schoolQuery, {
       replacements: { email },
       type: QueryTypes.SELECT,
     });
-
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        location:'schoolAuthController.js:30',
-        message:'after db query',
-        data:{
-          schoolsFound:schools.length,
-          firstSchoolId:schools[0]?.id
-        },
-        timestamp:Date.now(),
-        sessionId:'debug-session',
-        runId:'run1',
-        hypothesisId:'B'
-      })
-    }).catch(()=>{});
-    // #endregion
 
     if (!schools.length) {
       return res.status(404).json({
@@ -149,25 +74,6 @@ const loginSchool = async (req, res) => {
 
     const jwtSecret = process.env.JWT_SECRET; // QA-062: no fallback secret; signing fails if it is missing
 
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        location:'schoolAuthController.js:65',
-        message:'before jwt sign',
-        data:{
-          hasJwtSecret:!!process.env.JWT_SECRET,
-          usingDefault:!process.env.JWT_SECRET
-        },
-        timestamp:Date.now(),
-        sessionId:'debug-session',
-        runId:'run1',
-        hypothesisId:'C'
-      })
-    }).catch(()=>{});
-    // #endregion
-
     const token = jwt.sign(tokenPayload, jwtSecret, { expiresIn: '30d' });
 
     // --- Response (Trust Name + Address Added) ---
@@ -185,30 +91,6 @@ const loginSchool = async (req, res) => {
     });
 
   } catch (err) {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        location:'schoolAuthController.js:82',
-        message:'loginSchool error',
-        data:{
-          errorMessage:err.message,
-          errorName:err.name,
-          hasStack:!!err.stack,
-          isDatabaseError:
-            err.message?.includes('connect') ||
-            err.message?.includes('ECONNREFUSED') ||
-            err.message?.includes('relation')
-        },
-        timestamp:Date.now(),
-        sessionId:'debug-session',
-        runId:'run1',
-        hypothesisId:'A,E'
-      })
-    }).catch(()=>{});
-    // #endregion
-
     console.error('Login School Error:', err);
     console.error('Error Stack:', err.stack);
 

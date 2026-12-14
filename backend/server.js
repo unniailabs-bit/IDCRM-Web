@@ -145,9 +145,6 @@ app.use('/api/trust/analytics', analyticsRoutes);
 app.use('/api/trust', trustRegistrationRoutes);
 app.use('/api/trust', trustGeneratedIdsRoutes);
 // School
-// #region agent log
-fetch('http://127.0.0.1:7242/ingest/44e11d4c-cdfa-490a-8592-2061398e4056', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'server.js:117', message: 'registering school auth routes', data: { route: '/api/school/auth', hasRoutes: !!schoolAuthRoutes }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'D' }) }).catch(() => { });
-// #endregion
 app.use('/api/school/auth', schoolAuthRoutes);
 app.use('/api/school/id-card-templates', require('./backend-school/routes/idCardTemplateRoutes')); // ID card templates per school (mounted before the generic /api/school routers)
 app.use('/api/school/subjects', require('./backend-school/routes/schoolSubjectRoutes')); // NEW-04: rename a subject for this school only (before the generic /api/school routers)
