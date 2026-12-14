@@ -113,7 +113,6 @@ const IDCardPreview = lazy(() =>
   import('../components/roles/school-admin/IdCardPreview').then((m) => ({ default: m.IDCardPreview }))
 );
 const StudentDataSheet = lazy(() => import('../components/roles/school-admin/StudentDataSheet'));
-const IDCardManagement = lazy(() => import('../components/roles/school-admin/IDCardManagement'));
 const SchoolSettings = lazy(() =>
   import('../components/roles/school-admin/SchoolSettings').then((m) => ({ default: m.SchoolSettings }))
 );
@@ -633,8 +632,9 @@ export function AppRoutes() {
                   <Route path="/id-preview" element={<IDCardPreview />} />
                   <Route path="/id-editor" element={<EditorPage />} />
                   <Route path="/student-data-sheet" element={<StudentDataSheet />} />
-                  <Route path="id-card-management" element={<IDCardManagement />} />
                   <Route path="/student-data-sheet/view" element={<StudentDataView />} />
+                  {/* NEW-13: unknown addresses (e.g. the removed id-card-management screen) open the dashboard */}
+                  <Route path="*" element={<Navigate to="/school-dashboard" replace />} />
                 </Routes>
               </Suspense>
               </DashboardLayout>
