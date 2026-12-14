@@ -1,5 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
+const { INDIA_TZ, indiaDateSql } = require('../../utils/indiaTime');
 
 // ---------------- Get Analytics Overview ----------------
 const getAnalyticsOverview = async (req, res) => {
@@ -366,7 +367,7 @@ const getRecentActivity = async (req, res) => {
        FROM student_generated_ids sgi
        INNER JOIN schools sch ON sgi.school_id = sch.id
        WHERE sch.trust_id = :trust_id
-       GROUP BY sch.id, sch.school_name, DATE(sgi.created_at)
+       GROUP BY sch.id, sch.school_name, ${indiaDateSql('sgi.created_at')} -- NEW-16: one row per school per India day
        ORDER BY MAX(sgi.created_at) DESC
        LIMIT 10`,
       { replacements: { trust_id: trustId }, type: QueryTypes.SELECT }
@@ -384,6 +385,7 @@ const getRecentActivity = async (req, res) => {
           day: '2-digit',
           hour: '2-digit',
           minute: '2-digit',
+          timeZone: INDIA_TZ, // NEW-16: was the server's UTC time (5 h 30 min behind)
         }),
         credits: parseInt(activity.credits_used || 0, 10),
       }))
