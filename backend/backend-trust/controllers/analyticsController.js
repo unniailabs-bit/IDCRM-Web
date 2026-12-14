@@ -1,6 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../../config/db');
-const { INDIA_TZ, indiaDateSql } = require('../../utils/indiaTime');
+const { INDIA_TZ, indiaDateSql, indiaParts, indiaMidnight } = require('../../utils/indiaTime');
 
 // ---------------- Get Analytics Overview ----------------
 const getAnalyticsOverview = async (req, res) => {
@@ -137,12 +137,14 @@ const getMonthlyTrends = async (req, res) => {
     const monthlyData = [];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
+    // NEW-16: calendar months in India time: each month runs from the 1st at midnight India time up to
+    // (not including) the next 1st. Was the server's UTC months, and "today minus i months", which on the
+    // 29th-31st skipped a month and counted another one twice.
+    const today = indiaParts();
     for (let i = 5; i >= 0; i--) {
-      const date = new Date();
-      date.setMonth(date.getMonth() - i);
-      const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
-      const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
-      const monthName = months[date.getMonth()];
+      const monthStart = indiaMidnight(today.year, today.month - i, 1);
+      const monthEnd = indiaMidnight(today.year, today.month - i + 1, 1);
+      const monthName = months[new Date(Date.UTC(today.year, today.month - 1 - i, 1)).getUTCMonth()];
 
       // Get students for this month (using createdAt camelCase)
       const students = await sequelize.query(
@@ -151,7 +153,7 @@ const getMonthlyTrends = async (req, res) => {
          INNER JOIN schools sch ON s.school_id = sch.id
          WHERE sch.trust_id = :trust_id 
          AND s."createdAt" >= :month_start 
-         AND s."createdAt" <= :month_end`,
+         AND s."createdAt" < :month_end`,
         { 
           replacements: { trust_id: trustId, month_start: monthStart, month_end: monthEnd }, 
           type: QueryTypes.SELECT 
@@ -165,7 +167,7 @@ const getMonthlyTrends = async (req, res) => {
          INNER JOIN schools sch ON sgi.school_id = sch.id
          WHERE sch.trust_id = :trust_id 
          AND sgi.created_at >= :month_start 
-         AND sgi.created_at <= :month_end`,
+         AND sgi.created_at < :month_end`,
         { 
           replacements: { trust_id: trustId, month_start: monthStart, month_end: monthEnd }, 
           type: QueryTypes.SELECT 
@@ -179,7 +181,7 @@ const getMonthlyTrends = async (req, res) => {
          INNER JOIN schools sch ON sgi.school_id = sch.id
          WHERE sch.trust_id = :trust_id 
          AND sgi.created_at >= :month_start 
-         AND sgi.created_at <= :month_end`,
+         AND sgi.created_at < :month_end`,
         { 
           replacements: { trust_id: trustId, month_start: monthStart, month_end: monthEnd }, 
           type: QueryTypes.SELECT 
