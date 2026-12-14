@@ -1,5 +1,6 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { INDIA_TODAY_SQL } = require("../../utils/indiaTime"); // NEW-16: attendance dates are India dates
 
 function getAppBaseUrl(req) {
   if (process.env.BACKEND_URL) {
@@ -159,7 +160,7 @@ exports.getNotifications = async (req, res) => {
       `SELECT a.id, a.date, a.status, a.created_at,
               EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.entity_id = a.id AND nr.entity_type = 'attendance' AND nr.student_id = :student_id) as dynamic_is_read
        FROM attendance a 
-       WHERE a.student_id = :student_id AND a.date >= CURRENT_DATE - INTERVAL '7 days' 
+       WHERE a.student_id = :student_id AND a.date >= ${INDIA_TODAY_SQL} - 7 
        ORDER BY a.created_at DESC`,
       { replacements: { student_id }, type: QueryTypes.SELECT },
     );
