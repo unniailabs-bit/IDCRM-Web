@@ -2,6 +2,17 @@
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
 
+// NEW-14: ids must be whole numbers in the database integer range; anything else is a bad request (400),
+// not a database error. Error replies never include the database message (it stays in the server log).
+const isValidId = (v) => /^\d{1,10}$/.test(String(v)) && Number(v) >= 1 && Number(v) <= 2147483647;
+const badId = (res) => res.status(res.errorStatus(400)).json({ success: false, message: "Invalid timetable id" });
+const parseSchedule = (v) => {
+  if (!v) return { ok: true, value: undefined };
+  if (typeof v !== "string") return { ok: true, value: v };
+  try { return { ok: true, value: JSON.parse(v) }; } catch { return { ok: false }; }
+};
+const badSchedule = (res) => res.status(res.errorStatus(400)).json({ success: false, message: "The exam schedule is not in a valid format." });
+
 // ---------------- CREATE ----------------
 exports.createTimetable = async (req, res) => {
   try {
@@ -14,6 +25,10 @@ exports.createTimetable = async (req, res) => {
       exam_schedule,
       class_id
     } = req.body;
+
+    if (class_id && !isValidId(class_id)) {
+      return res.status(res.errorStatus(400)).json({ success: false, message: "Invalid class_id" });
+    }
 
     let finalClassId = class_id || teacher.class_id;
 
@@ -53,10 +68,9 @@ exports.createTimetable = async (req, res) => {
     }
 
     // exam_schedule JSON parse (default to empty array if not provided in Step 1)
-    let schedule = [];
-    if (exam_schedule) {
-      schedule = typeof exam_schedule === "string" ? JSON.parse(exam_schedule) : exam_schedule;
-    }
+    const parsed = parseSchedule(exam_schedule);
+    if (!parsed.ok) return badSchedule(res);
+    const schedule = parsed.value || [];
 
     const result = await sequelize.query(
       `INSERT INTO timetables
@@ -122,7 +136,7 @@ exports.createTimetable = async (req, res) => {
       });
     }
     console.error("Create Timetable Error:", error);
-    res.status(res.errorStatus(500)).json({ success: false, message: "Could not create timetable. Please try again.", error: error.message });
+    res.status(res.errorStatus(500)).json({ success: false, message: "Could not create timetable. Please try again." });
   }
 };
 
@@ -161,7 +175,7 @@ exports.getTimetables = async (req, res) => {
 
   } catch (error) {
     console.error("Get Timetables Error:", error);
-    res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load timetables. Please try again.", error: error.message });
+    res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load timetables. Please try again." });
   }
 };
 
@@ -170,6 +184,7 @@ exports.getTimetableById = async (req, res) => {
   try {
     const teacher = req.teacher;
     const { id } = req.params;
+    if (!isValidId(id)) return badId(res);
 
     const timetables = await sequelize.query(
       `SELECT t.* FROM timetables t
@@ -189,7 +204,7 @@ exports.getTimetableById = async (req, res) => {
 
   } catch (error) {
     console.error("Get Timetable By ID Error:", error);
-    res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load timetable details. Please try again.", error: error.message });
+    res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load timetable details. Please try again." });
   }
 };
 
@@ -198,6 +213,7 @@ exports.updateTimetable = async (req, res) => {
   try {
     const teacher = req.teacher;
     const { id } = req.params;
+    if (!isValidId(id)) return badId(res);
 
     const {
       title,
@@ -210,10 +226,9 @@ exports.updateTimetable = async (req, res) => {
 
     const timetable_file = req.file ? `/uploads/timetables/${req.file.filename}` : undefined;
 
-    let schedule = undefined;
-    if (exam_schedule) {
-      schedule = typeof exam_schedule === "string" ? JSON.parse(exam_schedule) : exam_schedule;
-    }
+    const parsed = parseSchedule(exam_schedule);
+    if (!parsed.ok) return badSchedule(res);
+    const schedule = parsed.value;
 
     const result = await sequelize.query(
       `UPDATE timetables SET
@@ -264,7 +279,7 @@ exports.updateTimetable = async (req, res) => {
       });
     }
     console.error("Update Timetable Error:", error);
-    res.status(res.errorStatus(500)).json({ success: false, message: "Could not update timetable. Please try again.", error: error.message });
+    res.status(res.errorStatus(500)).json({ success: false, message: "Could not update timetable. Please try again." });
   }
 };
 
@@ -273,6 +288,7 @@ exports.deleteTimetable = async (req, res) => {
   try {
     const teacher = req.teacher;
     const { id } = req.params;
+    if (!isValidId(id)) return badId(res);
 
     const result = await sequelize.query(
       `DELETE FROM timetables
@@ -299,6 +315,6 @@ exports.deleteTimetable = async (req, res) => {
 
   } catch (error) {
     console.error("Delete Timetable Error:", error);
-    res.status(res.errorStatus(500)).json({ success: false, message: "Could not delete timetable. Please try again.", error: error.message });
+    res.status(res.errorStatus(500)).json({ success: false, message: "Could not delete timetable. Please try again." });
   }
 };

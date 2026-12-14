@@ -2,6 +2,20 @@
 const { QueryTypes } = require("sequelize");
 const { sendPushToClass } = require("../../utils/pushNotification");
 
+// NEW-14: ids must be whole numbers in the database integer range; anything else is a bad request (400),
+// not a database error. Error replies never include the database message (it stays in the server log).
+const isValidId = (v) => /^\d{1,10}$/.test(String(v)) && Number(v) >= 1 && Number(v) <= 2147483647;
+const badId = (res) => res.status(res.errorStatus(400)).json({ success: false, message: "Invalid timetable id" });
+const badBodyIds = (res, body) => {
+    for (const k of ["class_id", "division_id"]) {
+        if (body[k] && !isValidId(body[k])) {
+            res.status(res.errorStatus(400)).json({ success: false, message: `Invalid ${k}` });
+            return true;
+        }
+    }
+    return false;
+};
+
 // ---------------- CREATE ----------------
 exports.createSchoolTimetable = async (req, res) => {
     try {
@@ -15,6 +29,7 @@ exports.createSchoolTimetable = async (req, res) => {
         if (!title || !class_id || !division_id) {
             return res.status(res.errorStatus(400)).json({ success: false, message: "title, class_id, and division_id are required" });
         }
+        if (badBodyIds(res, req.body)) return;
 
         const [assignedDivision] = await sequelize.query(
             `SELECT d.id
@@ -83,7 +98,7 @@ exports.createSchoolTimetable = async (req, res) => {
 
     } catch (error) {
         console.error("Create School Timetable Error:", error);
-        res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load school timetable. Please try again.", error: error.message });
+        res.status(res.errorStatus(500)).json({ success: false, message: "Could not save school timetable. Please try again." });
     }
 };
 
@@ -111,7 +126,7 @@ exports.getSchoolTimetables = async (req, res) => {
 
     } catch (error) {
         console.error("Get School Timetables Error:", error);
-        res.status(res.errorStatus(500)).json({ success: false, message: "Could not save school timetable. Please try again.", error: error.message });
+        res.status(res.errorStatus(500)).json({ success: false, message: "Unable to load school timetables. Please try again." });
     }
 };
 
@@ -120,7 +135,9 @@ exports.updateSchoolTimetable = async (req, res) => {
     try {
         const teacher = req.teacher;
         const { id } = req.params;
+        if (!isValidId(id)) return badId(res);
         const { title, status, class_id, division_id } = req.body;
+        if (badBodyIds(res, req.body)) return;
 
         const [existingTimetable] = await sequelize.query(
             `SELECT st.class_id, st.division_id
@@ -216,7 +233,7 @@ exports.updateSchoolTimetable = async (req, res) => {
 
     } catch (error) {
         console.error("Update School Timetable Error:", error);
-        res.status(res.errorStatus(500)).json({ success: false, message: "Could not update school timetable. Please try again.", error: error.message });
+        res.status(res.errorStatus(500)).json({ success: false, message: "Could not update school timetable. Please try again." });
     }
 };
 
@@ -225,6 +242,7 @@ exports.deleteSchoolTimetable = async (req, res) => {
     try {
         const teacher = req.teacher;
         const { id } = req.params;
+        if (!isValidId(id)) return badId(res);
 
         const [result] = await sequelize.query(
             `UPDATE school_timetables SET is_deleted = true, updated_at = NOW()
@@ -252,6 +270,6 @@ exports.deleteSchoolTimetable = async (req, res) => {
 
     } catch (error) {
         console.error("Delete School Timetable Error:", error);
-        res.status(res.errorStatus(500)).json({ success: false, message: "Could not delete school timetable. Please try again.", error: error.message });
+        res.status(res.errorStatus(500)).json({ success: false, message: "Could not delete school timetable. Please try again." });
     }
 };
