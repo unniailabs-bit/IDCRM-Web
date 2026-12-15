@@ -1,12 +1,14 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
+const { indiaParts } = require("../../utils/indiaTime");
 
 /**
  * Dynamic calculation of Academic Year & Valid Until date based on standard June-May school session
+ * NEW-20: uses the India date (the server runs in UTC, so on 1 June 00:00-05:30 IST it gave the old year).
+ * The app shows `valid_until` on the digital ID card.
  */
 function getAcademicValidity(date = new Date()) {
-    const year = date.getFullYear();
-    const month = date.getMonth() + 1; // 1 = Jan, 6 = June
+    const { year, month } = indiaParts(date); // month: 1 = Jan, 6 = June
     const startYear = month >= 6 ? year : year - 1;
     const endYear = startYear + 1;
 
@@ -210,3 +212,6 @@ exports.getStudentByQr = async (req, res) => {
         });
     }
 };
+
+// NEW-20: exported for tests only.
+exports.getAcademicValidity = getAcademicValidity;
