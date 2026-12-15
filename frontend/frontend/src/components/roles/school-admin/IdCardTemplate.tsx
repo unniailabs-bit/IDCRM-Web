@@ -20,14 +20,13 @@ export function IDCardGallery() {
   // console.log('User Data :', userData);
   const schoolName = userData && userData.name ? userData.name : 'Webbience National Public School';
 
-  // Default values if no state is passed (Fallback)
-  // const { classDiv } = location.state || {
-  //   classDiv: { class: '3', division: 'A' },
-  // };
-  const { classDiv, students: passedStudents = [] } = location.state || {
-    classDiv: { class: '3', division: 'A' },
-    students: [],
-  };
+  // NEW-22: the class comes from the page that opens this one (Digital Forms → Generate IDs). Opened any
+  // other way (typed address, bookmark, another page's state) there is none: show "Choose a class first"
+  // instead of crashing (whole website blank) or quietly using Class 3-A as before.
+  const navState: any = location.state;
+  const classDiv: { class: string; division: string } | null =
+    navState?.classDiv?.class && navState?.classDiv?.division ? navState.classDiv : null;
+  const passedStudents: any[] = Array.isArray(navState?.students) ? navState.students : [];
 
   // const [students, setStudents] = useState([]);
   const [students, setStudents] = useState<any[]>(passedStudents);
@@ -54,7 +53,7 @@ export function IDCardGallery() {
   useEffect(() => {
     const fetchStudents = async () => {
       // Check for required data
-      if (!classDiv.class || !classDiv.division) {
+      if (!classDiv) {
         setLoading(false);
         return;
       }
@@ -107,6 +106,7 @@ export function IDCardGallery() {
     };
 
     fetchStudents();
+    if (!classDiv) return; // NEW-22: nothing to preview without a class
 
     const fetchSchoolAssets = async () => {
       try {
@@ -154,7 +154,7 @@ export function IDCardGallery() {
     };
 
     fetchSchoolAssets();
-  }, [classDiv.class, classDiv.division, BASE_URL]);
+  }, [classDiv?.class, classDiv?.division, BASE_URL]);
 
   // Map the FIRST student's data for preview (or use placeholder if empty)
   const student = students.length > 0 ? students[0] : null;
@@ -218,6 +218,26 @@ export function IDCardGallery() {
       designation: 'Principal',
     };
   };
+
+  // NEW-22: opened without a class
+  if (!classDiv) {
+    return (
+      <div className="flex items-center justify-center h-full px-8 py-16">
+        <div className="bg-white p-8 rounded-xl shadow-sm border max-w-md text-center">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Choose a class first</h2>
+          <p className="text-gray-600 mb-6">
+            ID cards are made for one class at a time, and this page was opened without one. Go to Digital Forms and choose the class you want.
+          </p>
+          <Button
+            className="bg-orange-500 text-white hover:bg-orange-600"
+            onClick={() => navigate('/school-dashboard/digital-forms')}
+          >
+            Go to Digital Forms
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   // --- Loading State ---
   if (loading) {
