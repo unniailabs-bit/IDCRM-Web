@@ -162,9 +162,12 @@ exports.getTimetables = async (req, res) => {
     }
 
     const timetables = await sequelize.query(
-      `SELECT * FROM timetables
-       WHERE class_id IN (:classIds) AND is_active = true
-       ORDER BY created_at DESC`,
+      // NEW-34: also the uploading teacher's name (the app showed a fixed "Mrs. Sharma")
+      `SELECT t.*, te.name AS uploaded_by_name
+       FROM timetables t
+       LEFT JOIN teachers te ON te.id = t.teacher_id
+       WHERE t.class_id IN (:classIds) AND t.is_active = true
+       ORDER BY t.created_at DESC`,
       {
         replacements: { classIds },
         type: QueryTypes.SELECT
@@ -187,8 +190,10 @@ exports.getTimetableById = async (req, res) => {
     if (!isValidId(id)) return badId(res);
 
     const timetables = await sequelize.query(
-      `SELECT t.* FROM timetables t
+      // NEW-34: also the uploading teacher's name
+      `SELECT t.*, te.name AS uploaded_by_name FROM timetables t
        JOIN divisions d ON d.class_id = t.class_id
+       LEFT JOIN teachers te ON te.id = t.teacher_id
        WHERE t.id = :id AND d.teacher_id = :teacher_id`,
       {
         replacements: { id, teacher_id: teacher.id },
