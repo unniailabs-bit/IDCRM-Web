@@ -9,7 +9,9 @@ const VIDEOS = [".mp4", ".mov", ".m4v", ".3gp", ".webm", ".mkv", ".avi"];
 const PDF = [".pdf"];
 const OFFICE = [".doc", ".docx", ".xls", ".xlsx"];
 const ZIP = [".zip"];
-const BLOCKED_MIME = /html|svg|javascript|ecmascript|xml/i;
+// NEW-40: match whole web/script types only. A bare /xml/ also matched Word and Excel
+// ("application/vnd.openxmlformats-officedocument..."), so .docx/.xlsx sent with their real type were refused.
+const BLOCKED_MIME = /^\s*(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|(text|application)\/(x-)?(javascript|ecmascript)|text\/x-?javascript)\s*(;|$)|\+xml\s*(;|$)/i;
 
 function allowExtensions(list) {
   const allowed = new Set(list);
