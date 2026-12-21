@@ -1,6 +1,7 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
+const { publicChatMessage, discardUpload, attachmentLabel } = require("../../utils/chatFiles"); // NEW-37
 
 // QA-060: a teacher may only act on students of their own school (from the token)
 async function studentInTeacherSchool(student_id, teacher) {
@@ -142,7 +143,7 @@ exports.getChatHistory = async (req, res) => {
         return res.json({
             success: true,
             count: messages.length,
-            messages
+            messages: messages.map(publicChatMessage) // NEW-37: signed file links, never the stored path
         });
 
     } catch (error) {
@@ -157,13 +158,19 @@ exports.getChatHistory = async (req, res) => {
 exports.replyToStudent = async (req, res) => {
     try {
         const teacher = req.teacher;
-        const { student_id, message } = req.body;
+        const { student_id } = req.body;
+        const file = req.chatFile || null; // NEW-37: optional photo/PDF/Word/Excel (utils/chatFiles.js)
+        const caption = typeof req.body.message === "string" ? req.body.message.trim() : "";
+        // a file without a caption keeps a short text, so older app versions still show the message
+        const message = caption || (file ? attachmentLabel(file.attachment_type, file.attachment_name) : "");
 
         if (!teacher || !teacher.id) {
+            discardUpload(req);
             return res.status(res.errorStatus(401)).json({ success: false, message: "Unauthorized" });
         }
 
         if (!student_id || !message) {
+            discardUpload(req);
             return res.status(res.errorStatus(400)).json({ success: false, message: "Please select a student and type a message." });
         }
 
@@ -171,6 +178,7 @@ exports.replyToStudent = async (req, res) => {
         const student = await studentInTeacherSchool(student_id, teacher); // QA-060
 
         if (!student) {
+            discardUpload(req);
             return res.status(res.errorStatus(404)).json({ success: false, message: "Student not found. They may have been removed." });
         }
 
@@ -184,7 +192,12 @@ exports.replyToStudent = async (req, res) => {
         class_id,
         division_id,
         message,
-        sender_role
+        sender_role,
+        attachment_path,
+        attachment_name,
+        attachment_type,
+        attachment_size,
+        attachment_delete_at
       )
       VALUES
       (
@@ -194,17 +207,27 @@ exports.replyToStudent = async (req, res) => {
         :class_id,
         :division_id,
         :message,
-        'teacher'
+        'teacher',
+        :attachment_path,
+        :attachment_name,
+        :attachment_type,
+        :attachment_size,
+        :attachment_delete_at
       )
       `,
             {
                 replacements: {
                     school_id: student.school_id,
-                    student_id,
+                    student_id: student.id,
                     teacher_id: teacher.id,
                     class_id: student.class_id,
                     division_id: student.division_id,
-                    message
+                    message,
+                    attachment_path: file ? file.attachment_path : null,
+                    attachment_name: file ? file.attachment_name : null,
+                    attachment_type: file ? file.attachment_type : null,
+                    attachment_size: file ? file.attachment_size : null,
+                    attachment_delete_at: file ? file.attachment_delete_at : null
                 }
             }
         );
@@ -229,6 +252,7 @@ exports.replyToStudent = async (req, res) => {
         });
 
     } catch (error) {
+        discardUpload(req); // NEW-37: no orphan file when the message could not be saved
         console.error("Reply to Student Error:", error);
         return res.status(res.errorStatus(500)).json({ success: false, message: "Could not send message. Please try again." });
     }
@@ -262,7 +286,7 @@ exports.getSentMessages = async (req, res) => {
         return res.json({
             success: true,
             count: sentMessages.length,
-            messages: sentMessages
+            messages: sentMessages.map(publicChatMessage) // NEW-37
         });
     } catch (error) {
         console.error("Get Sent Messages Error:", error);

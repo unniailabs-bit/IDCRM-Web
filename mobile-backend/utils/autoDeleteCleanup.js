@@ -59,6 +59,10 @@ async function cleanupExpiredUploads() {
   if (deletedEvents.length || deletedStories.length) {
     console.log(`Auto-delete removed ${deletedEvents.length} gallery event(s) and ${deletedStories.length} story row(s).`);
   }
+
+  // NEW-37: chat files after their academic year (the messages stay)
+  const chatFiles = await require("./chatFiles").cleanupExpiredChatFiles();
+  if (chatFiles) console.log(`Auto-delete removed ${chatFiles} chat file(s).`);
 }
 
 function startAutoDeleteCleanup() {

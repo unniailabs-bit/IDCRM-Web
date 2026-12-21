@@ -1,6 +1,7 @@
 ﻿const sequelize = require("../../config/db");
 const { QueryTypes } = require("sequelize");
 const { sendPushToUsers } = require("../../utils/pushNotification");
+const { publicChatMessage, discardUpload, attachmentLabel } = require("../../utils/chatFiles"); // NEW-37
 
 const STUDENT_TEACHER_LIST_SQL = `
 WITH latest_per_teacher AS (
@@ -145,7 +146,7 @@ exports.getChatHistory = async (req, res) => {
       success: true,
       messaging_enabled: studentStatus ? studentStatus.messaging_enabled !== false : true,
       count: messages.length,
-      messages
+      messages: messages.map(publicChatMessage) // NEW-37: signed file links, never the stored path
     });
 
   } catch (error) {
@@ -192,28 +193,36 @@ exports.getReceivedMessages = async (req, res) => {
 exports.sendMessageToTeacher = async (req, res) => {
   try {
     const student = req.student;
-    const { teacher_id, message } = req.body;
+    const { teacher_id } = req.body;
+    const file = req.chatFile || null; // NEW-37: optional photo/PDF/Word/Excel (utils/chatFiles.js)
+    const caption = typeof req.body.message === "string" ? req.body.message.trim() : "";
+    // a file without a caption keeps a short text, so older app versions still show the message
+    const message = caption || (file ? attachmentLabel(file.attachment_type, file.attachment_name) : "");
 
     if (!student || !student.id) {
+      discardUpload(req);
       return res.status(401).json({
         success: false,
         message: "Unauthorized"
       });
     }
 
-    if (!teacher_id || !message) {
+    if (!/^\d+$/.test(String(teacher_id ?? "").trim()) || !message) {
+      discardUpload(req);
       return res.status(res.errorStatus(400)).json({
         success: false,
         message: "Please select a teacher and type a message."
       });
     }
 
+    // NEW-37: only a teacher of the child's own school (was: any teacher id in the database)
     const [teacher] = await sequelize.query(
-      `SELECT id FROM teachers WHERE id = :teacher_id`,
-      { replacements: { teacher_id }, type: QueryTypes.SELECT }
+      `SELECT id FROM teachers WHERE id = :teacher_id AND school_id = :school_id`,
+      { replacements: { teacher_id: Number(teacher_id), school_id: student.school_id }, type: QueryTypes.SELECT }
     );
 
     if (!teacher) {
+      discardUpload(req);
       return res.status(res.errorStatus(404)).json({
         success: false,
         message: "Teacher not found. They may have been removed."
@@ -226,6 +235,7 @@ exports.sendMessageToTeacher = async (req, res) => {
     );
 
     if (studentStatus && studentStatus.messaging_enabled === false) {
+      discardUpload(req);
       return res.status(res.errorStatus(403)).json({
         success: false,
         message: "Messaging has been disabled by your teacher."
@@ -242,7 +252,12 @@ exports.sendMessageToTeacher = async (req, res) => {
         class_id,
         division_id,
         message,
-        sender_role
+        sender_role,
+        attachment_path,
+        attachment_name,
+        attachment_type,
+        attachment_size,
+        attachment_delete_at
       )
       VALUES
       (
@@ -252,17 +267,27 @@ exports.sendMessageToTeacher = async (req, res) => {
         :class_id,
         :division_id,
         :message,
-        'student'
+        'student',
+        :attachment_path,
+        :attachment_name,
+        :attachment_type,
+        :attachment_size,
+        :attachment_delete_at
       )
       `,
       {
         replacements: {
           school_id: student.school_id,
           student_id: student.id,
-          teacher_id,
+          teacher_id: Number(teacher_id),
           class_id: student.class_id,
           division_id: student.division_id,
-          message
+          message,
+          attachment_path: file ? file.attachment_path : null,
+          attachment_name: file ? file.attachment_name : null,
+          attachment_type: file ? file.attachment_type : null,
+          attachment_size: file ? file.attachment_size : null,
+          attachment_delete_at: file ? file.attachment_delete_at : null
         }
       }
     );
@@ -292,6 +317,7 @@ exports.sendMessageToTeacher = async (req, res) => {
     });
 
   } catch (error) {
+    discardUpload(req); // NEW-37: no orphan file when the message could not be saved
     console.error("Send Message Error:", error);
     return res.status(res.errorStatus(500)).json({
       success: false,

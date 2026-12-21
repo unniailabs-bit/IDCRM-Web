@@ -13,10 +13,18 @@ const INLINE = new Set([
 ]);
 const CSP = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
 
+// NEW-37: private folders inside the upload roots. Chat files are opened only through /api/chat-files with a
+// signed link (utils/chatFiles.js), never through the public /uploads address.
+const PRIVATE_DIRS = ["chat"];
+
 function insideRoot(root, rel) {
   const base = path.resolve(root);
   const abs = path.resolve(base, rel);
-  return abs.startsWith(base + path.sep) ? abs : null;
+  if (!abs.startsWith(base + path.sep)) return null;
+  // compared in lower case: on Windows "CHAT" is the same folder as "chat"
+  const lower = abs.toLowerCase();
+  if (PRIVATE_DIRS.some((d) => lower.startsWith(path.join(base, d).toLowerCase() + path.sep))) return null;
+  return abs;
 }
 
 function serveUpload(roots) {

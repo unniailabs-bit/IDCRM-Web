@@ -48,6 +48,9 @@ app.use("/uploads", serveUpload([
   process.env.IDCRM_UPLOADS_PATH || path.join(__dirname, "../backend/uploads"),
 ]));
 
+// NEW-37: chat photos/files, only with a signed link from the chat history (the chat folder is not public)
+app.get("/api/chat-files/:id/:name", require("./utils/chatFiles").serveChatFile);
+
 // 👉 Direct auth route import
 
 const authroutes = require('./backend-teacher/routes/authroutes');
